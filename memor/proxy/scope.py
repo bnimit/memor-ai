@@ -19,17 +19,28 @@ git root, the caller keeps its existing fallback.
 """
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from pathlib import Path
 
-#: How agents state the working directory. Matched case-insensitively; a form
-#: that does not appear here simply falls through to the path evidence.
+#: Codex wraps the working directory in ``<cwd>``. The path may contain spaces,
+#: so this stops at the closing tag rather than at the first space.
+_CWD_TAG = re.compile(r"<cwd>\s*(.*?)\s*</cwd>", re.IGNORECASE | re.DOTALL)
+
+#: Looser declarations. Matched case-insensitively; a form that does not appear
+#: here simply falls through to the path evidence. ``<cwd>`` is not in this
+#: pattern: the tag matcher owns it, and a path with a space must survive.
 _CWD_LABEL = re.compile(
     r"(?:working directory|cwd|workspace(?:\s+root)?|project\s+root)\s*[:=]\s*"
     r"[\"'`]?(/[^\s\"'`\n<>]+)",
     re.IGNORECASE,
 )
+
+#: Opening user turns scanned for a declared directory. Codex sends its
+#: ``<environment_context>`` as a user message of its own, after the one
+#: carrying AGENTS.md, so the first turn alone can miss it.
+_USER_TURNS_SCANNED = 3
 
 #: Tool inputs that name a file. Mirrors memor.trajectory.
 _PATH_KEYS = ("file_path", "notebook_path", "path", "filePath", "cwd")
@@ -44,7 +55,10 @@ _MAX_TOOL_BLOCKS = 400
 
 
 def _system_text(body: dict) -> str:
+    # Anthropic's ``system``; the Responses API calls it ``instructions``.
     system = body.get("system")
+    if system is None:
+        system = body.get("instructions")
     if isinstance(system, str):
         return system[:_SYSTEM_SCAN_CHARS]
     if isinstance(system, list):
@@ -60,37 +74,88 @@ def _system_text(body: dict) -> str:
     return ""
 
 
-def _declared_directory(body: dict) -> str | None:
-    """A working directory the agent stated outright."""
+def _declared_directories(body: dict) -> list[str]:
+    """Working directories the agent stated, best candidate first.
+
+    An explicit ``<cwd>`` beats a loose ``cwd:`` label, and a later mention
+    beats an earlier one. Codex puts ``<environment_context>`` after AGENTS.md,
+    and AGENTS.md often contains an example path that is not this checkout.
+    The first regex hit is not the answer; each candidate is tried until one
+    resolves.
+    """
+    tagged: list[str] = []
+    labeled: list[str] = []
     for text in (_system_text(body), _first_user_text(body)):
         if not text:
             continue
-        match = _CWD_LABEL.search(text)
-        if match:
-            return match.group(1)
-    return None
+        tagged.extend(
+            match.group(1).strip()
+            for match in _CWD_TAG.finditer(text)
+            if match.group(1).strip()
+        )
+        labeled.extend(match.group(1) for match in _CWD_LABEL.finditer(text))
+    return list(reversed(tagged)) + list(reversed(labeled))
 
 
 def _first_user_text(body: dict) -> str:
-    """Agents often restate the environment in the opening user turn."""
-    for message in body.get("messages", []) or []:
+    """Agents often restate the environment in the opening user turns."""
+    messages, limit = body.get("messages"), 1
+    if messages is None:
+        messages, limit = body.get("input"), _USER_TURNS_SCANNED  # Responses
+    if isinstance(messages, str):
+        return messages[:_SYSTEM_SCAN_CHARS]
+    texts: list[str] = []
+    for message in messages or []:
         if not isinstance(message, dict) or message.get("role") != "user":
             continue
         content = message.get("content")
+        text = ""
         if isinstance(content, str):
-            return content[:_SYSTEM_SCAN_CHARS]
-        if isinstance(content, list):
+            text = content
+        elif isinstance(content, list):
             for block in content:
-                if isinstance(block, dict) and block.get("type") == "text":
-                    return block.get("text", "")[:_SYSTEM_SCAN_CHARS]
-        return ""
-    return ""
+                if (isinstance(block, dict)
+                        and block.get("type") in ("text", "input_text")):
+                    text = block.get("text", "")
+                    break
+        texts.append(text[:_SYSTEM_SCAN_CHARS])
+        if len(texts) >= limit:
+            break
+    return "\n".join(texts)
+
+
+def _absolute_path(params: dict) -> str | None:
+    for key in _PATH_KEYS:
+        value = params.get(key)
+        if isinstance(value, str) and value.startswith("/"):
+            return value
+    return None
+
+
+def _args_dict(args) -> dict | None:
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except (json.JSONDecodeError, ValueError):
+            return None
+    return args if isinstance(args, dict) else None
 
 
 def _touched_paths(body: dict) -> list[str]:
     """Absolute paths named by tool calls, newest first."""
     found: list[str] = []
     seen = 0
+
+    def take(params: dict | None) -> bool:
+        nonlocal seen
+        if not isinstance(params, dict):
+            return False
+        seen += 1
+        path = _absolute_path(params)
+        if path:
+            found.append(path)
+        return seen > _MAX_TOOL_BLOCKS
+
     for message in reversed(body.get("messages", []) or []):
         if not isinstance(message, dict):
             continue
@@ -100,17 +165,19 @@ def _touched_paths(body: dict) -> list[str]:
         for block in content:
             if not isinstance(block, dict) or block.get("type") != "tool_use":
                 continue
-            seen += 1
-            if seen > _MAX_TOOL_BLOCKS:
+            if take(block.get("input") if isinstance(block.get("input"), dict) else None):
                 return found
-            params = block.get("input")
-            if not isinstance(params, dict):
-                continue
-            for key in _PATH_KEYS:
-                value = params.get(key)
-                if isinstance(value, str) and value.startswith("/"):
-                    found.append(value)
-                    break
+    # Responses calls carry the arguments as a JSON string on the item itself.
+    # There is no ``messages`` array, so the walk above finds nothing.
+    for item in reversed(body.get("input", []) or []):
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") not in (
+            "function_call", "custom_tool_call", "local_shell_call",
+        ):
+            continue
+        if take(_args_dict(item.get("arguments", item.get("input")))):
+            return found
     return found
 
 
@@ -149,8 +216,7 @@ def project_from_body(body: dict) -> str | None:
     if not isinstance(body, dict):
         return None
 
-    declared = _declared_directory(body)
-    if declared:
+    for declared in _declared_directories(body):
         project = _project_for(declared)
         if project:
             return project

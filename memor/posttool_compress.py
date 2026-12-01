@@ -143,6 +143,84 @@ def _last_user_prompt(transcript_path) -> str:
     return ""
 
 
+#: A tool result longer than this is not an assistant turn. The retrieval tail
+#: is 32KB, which a single compressed output fills by itself, so model lookup
+#: walks backward and skips those lines instead of sharing that window.
+_MODEL_LINE_BYTES = 1_000_000
+_MODEL_SCAN_LINES = 80
+
+
+def _lines_from_end(path, *, max_lines: int, max_line_bytes: int) -> list[str]:
+    """Complete lines from the end of a file, newest first.
+
+    A line longer than ``max_line_bytes`` is skipped without being decoded as
+    a candidate. Those lines are tool results, and reading a fixed window off
+    the end would otherwise see only the trailing fragment of one of them.
+    """
+    from pathlib import Path
+
+    file = Path(path)
+    try:
+        size = file.stat().st_size
+    except OSError:
+        return []
+    if size <= 0:
+        return []
+    lines: list[str] = []
+    with file.open("rb") as fh:
+        pos = size
+        carry = b""
+        while pos > 0 and len(lines) < max_lines:
+            step = min(pos, 65_536)
+            pos -= step
+            fh.seek(pos)
+            block = fh.read(step) + carry
+            parts = block.split(b"\n")
+            if pos > 0:
+                carry = parts[0]
+                parts = parts[1:]
+            else:
+                carry = b""
+            for raw in reversed(parts):
+                if not raw.strip() or len(raw) > max_line_bytes:
+                    continue
+                lines.append(raw.decode("utf-8", "replace"))
+                if len(lines) >= max_lines:
+                    break
+    return lines
+
+
+def _transcript_model(transcript_path) -> str | None:
+    """The model behind the latest assistant turn.
+
+    The hook is not told which model it serves, but the assistant turn that
+    issued this tool call is already in the transcript, stamped with its model.
+    Recorded so the dashboard can price a saving at that model's rate. Never
+    raises; Claude Code's own ``<synthetic>`` turns name no real model.
+    """
+    if not transcript_path:
+        return None
+    try:
+        for line in _lines_from_end(
+            transcript_path,
+            max_lines=_MODEL_SCAN_LINES,
+            max_line_bytes=_MODEL_LINE_BYTES,
+        ):
+            if '"assistant"' not in line or '"model"' not in line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            message = rec.get("message") if isinstance(rec, dict) else None
+            model = message.get("model") if isinstance(message, dict) else None
+            if isinstance(model, str) and model and not model.startswith("<"):
+                return model
+    except Exception:
+        return None
+    return None
+
+
 def hook_query(request: dict) -> str:
     """What the user is looking for: the command, its description, the prompt.
 
@@ -407,6 +485,7 @@ def record_savings(request: dict, before: int, after: int, content_type: str,
             "content_types": {content_type: 1},
             "passthrough": 0,
             "ledger_key": ledger_key,
+            "model": _transcript_model(request.get("transcript_path")),
         })
     except Exception:
         pass

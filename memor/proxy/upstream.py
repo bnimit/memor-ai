@@ -77,8 +77,51 @@ def resolve_agent(
     return "unknown"
 
 
+def resolve_responses_agent(headers: Mapping[str, str], *, path: str = "") -> str:
+    """Who is calling ``/v1/responses``.
+
+    Codex sets ``openai_base_url`` to the proxy's ``/v1`` and posts here with
+    no ``x-agent`` header. Cursor, Cline and OpenCode name themselves with a
+    path prefix, and a header names whoever set one. A bare Responses request
+    is Codex even when other OpenAI agents are installed: those speak Chat
+    Completions, and "the only OpenAI agent" stops being unique the moment a
+    second one is, which would 502 the client this route exists for.
+    """
+    named = resolve_agent(headers, path=path)
+    if named != "unknown":
+        return named
+    from memor.config import is_proxy_agent
+
+    if is_proxy_agent("codex"):
+        return "codex"
+    return infer_agent_from_config("openai") or "unknown"
+
+
+def responses_url(chat_completions_url: str) -> str:
+    """The Responses endpoint beside a Chat Completions endpoint.
+
+    Upstreams are stored as the Chat Completions URL that ``memor
+    install-proxy codex`` captured. Both endpoints live under the same ``/v1``
+    root, so the Responses URL is derived rather than stored a second time.
+    """
+    url = chat_completions_url.rstrip("/")
+    if url.endswith("/chat/completions"):
+        return url[: -len("/chat/completions")] + "/responses"
+    if url.endswith("/responses"):
+        return url
+    if url.endswith("/v1"):
+        return f"{url}/responses"
+    return f"{url}/v1/responses"
+
+
 def resolve_upstream_url(agent: str, protocol: str) -> str | None:
-    """Resolve upstream URL for agent and API protocol."""
+    """Resolve upstream URL for agent and API protocol.
+
+    ``responses`` (the OpenAI Responses API) shares the OpenAI upstream.
+    """
+    if protocol == "responses":
+        base = resolve_upstream_url(agent, "openai")
+        return responses_url(base) if base else None
     upstream = get_proxy_upstream(agent)
     if upstream and upstream.get("protocol") == protocol:
         return upstream.get("base_url")
