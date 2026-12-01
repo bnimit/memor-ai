@@ -275,10 +275,26 @@ def check_arms(results: list[RunResult]) -> list[str]:
     return problems
 
 
+def _counts_as_data(result: RunResult) -> bool:
+    """A run whose arm did not do what the arm says is not a result.
+
+    ``ok`` only means the CLI returned JSON. A treatment run where the hook
+    never fired, or a control run where it did, would otherwise move the cost
+    delta while measuring nothing about compression.
+    """
+    if not result.ok:
+        return False
+    if result.arm == "memor" and result.hook_firings == 0:
+        return False
+    if result.arm == "bare" and result.hook_firings:
+        return False
+    return True
+
+
 def summarize(results: list[RunResult]) -> dict:
     by_arm: dict[str, dict] = {}
     for arm in ("bare", "memor"):
-        runs = [r for r in results if r.arm == arm and r.ok]
+        runs = [r for r in results if r.arm == arm and _counts_as_data(r)]
         costs = [r.cost_usd for r in runs if r.cost_usd is not None]
         by_arm[arm] = {
             "runs": len(runs),
@@ -299,9 +315,11 @@ def summarize(results: list[RunResult]) -> dict:
     for task in sorted({r.task for r in results}):
         for rep in sorted({r.rep for r in results if r.task == task}):
             a = next((r for r in results if r.task == task and r.rep == rep
-                      and r.arm == "bare" and r.ok and r.cost_usd is not None), None)
+                      and r.arm == "bare" and _counts_as_data(r)
+                      and r.cost_usd is not None), None)
             b = next((r for r in results if r.task == task and r.rep == rep
-                      and r.arm == "memor" and r.ok and r.cost_usd is not None), None)
+                      and r.arm == "memor" and _counts_as_data(r)
+                      and r.cost_usd is not None), None)
             if a and b:
                 paired.append({"task": task, "rep": rep, "bare": a.cost_usd,
                                "memor": b.cost_usd,
@@ -361,7 +379,7 @@ def main(argv: list[str]) -> int:
     print(f"\nruns  -> {out_path}\nsummary -> {summary_path}")
     for problem in summary["arm_problems"]:
         print(f"ARM PROBLEM: {problem}", file=sys.stderr)
-    return 0
+    return 1 if summary["arm_problems"] else 0
 
 
 if __name__ == "__main__":

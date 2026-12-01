@@ -156,3 +156,12 @@ def test_hook_rows_record_the_model_from_the_transcript(tmp_path):
     assert _transcript_model(str(transcript)) == "claude-sonnet-5-5"
     assert _transcript_model(None) is None
     assert _transcript_model(str(tmp_path / "missing.jsonl")) is None
+
+    # The tool result is the last line and larger than the 32KB retrieval tail.
+    # The model sits on the assistant turn before it, and still has to be found.
+    big = tmp_path / "big.jsonl"
+    big.write_text("\n".join(json.dumps(r) for r in [
+        {"type": "assistant", "message": {"role": "assistant", "model": "claude-haiku-4-5"}},
+        {"type": "user", "message": {"role": "user", "content": "y" * 80_000}},
+    ]) + "\n")
+    assert _transcript_model(str(big)) == "claude-haiku-4-5"

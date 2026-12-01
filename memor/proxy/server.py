@@ -12,7 +12,11 @@ from memor.proxy.forward import (
     sanitize_response_headers,
 )
 from memor.proxy.shim import compressor_state, prepare_request_body
-from memor.proxy.upstream import resolve_agent, resolve_upstream_url
+from memor.proxy.upstream import (
+    resolve_agent,
+    resolve_responses_agent,
+    resolve_upstream_url,
+)
 from memor.proxy.usage import USAGE_PARSERS, UpstreamUsage, UsageSniffer
 from memor.embed.local import LocalEmbedder
 
@@ -113,10 +117,14 @@ def create_proxy_app(db_path: str | None = None, embedder = None) -> FastAPI:
         # Resolved before the pipeline runs so the recall it serves is logged
         # against the right agent and session rather than after the fact.
         # Agents are configured per vendor, and Responses is OpenAI's.
-        agent = resolve_agent(
-            request.headers, path=str(request.url.path),
-            protocol="openai" if protocol == "responses" else protocol,
-        )
+        if protocol == "responses":
+            agent = resolve_responses_agent(
+                request.headers, path=str(request.url.path),
+            )
+        else:
+            agent = resolve_agent(
+                request.headers, path=str(request.url.path), protocol=protocol,
+            )
         session_id = (request.headers.get("x-session-id")
                       or request.headers.get("session-id") or "")
         result = prepare_request_body(

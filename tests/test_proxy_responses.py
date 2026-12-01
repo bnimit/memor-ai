@@ -319,6 +319,72 @@ def test_codex_environment_context_scopes_the_project(tmp_path):
     assert project_from_body(body) == "shop-api"
 
 
+def test_environment_context_beats_an_example_path_and_keeps_spaces(tmp_path):
+    from memor.proxy.scope import project_from_body
+
+    repo = tmp_path / "my shop"
+    (repo / ".git").mkdir(parents=True)
+    body = {"input": [
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text":
+            "# AGENTS.md\ncwd: /tmp/example project\nworking directory: /no/such"}]},
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text":
+            f"<environment_context>\n  <cwd>{repo}</cwd>\n</environment_context>"}]},
+    ]}
+    assert project_from_body(body) == "my shop"
+
+
+def test_responses_call_arguments_scope_the_project_when_cwd_does_not(tmp_path):
+    from memor.proxy.scope import project_from_body
+
+    repo = tmp_path / "shop-api"
+    (repo / ".git").mkdir(parents=True)
+    body = {"input": [
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text":
+            "cwd: /no/such/checkout"}]},
+        {"type": "function_call", "name": "read_file",
+         "arguments": json.dumps({"file_path": str(repo / "pyproject.toml")})},
+    ]}
+    assert project_from_body(body) == "shop-api"
+
+
+def test_responses_without_a_header_uses_codex_when_other_openai_agents_exist(
+    tmp_path, monkeypatch,
+):
+    import memor.config as cfg
+
+    _isolate_config(tmp_path, monkeypatch)
+    cfg.set_proxy_upstream(
+        "codex", protocol="openai",
+        base_url="https://api.openai.com/v1/chat/completions", provider_name="openai",
+    )
+    cfg.set_proxy_upstream(
+        "cursor", protocol="openai",
+        base_url="https://api.cursor.com/v1/chat/completions", provider_name="cursor",
+    )
+    cfg.set_proxy_agent("codex", True)
+    cfg.set_proxy_agent("cursor", True)
+
+    from memor.proxy import server
+    from memor.proxy.forward import ForwardResponse
+
+    seen = {}
+
+    async def fake_forward(*, method, url, headers, content, stream):
+        seen["url"] = url
+        return ForwardResponse(status_code=200, headers={}, content=b'{"usage":{}}')
+
+    monkeypatch.setattr(server, "forward_request", fake_forward)
+    client = TestClient(server.create_proxy_app(str(tmp_path / "m.db"), embedder=FakeEmbedder(dim=16)))
+    bare = client.post("/v1/responses", json=_body(), headers={"authorization": "Bearer k"})
+    bare_url = seen.get("url")
+    prefixed = client.post("/cursor/v1/responses", json=_body(), headers={"authorization": "Bearer k"})
+
+    assert bare.status_code == 200
+    assert bare_url == "https://api.openai.com/v1/responses"
+    assert prefixed.status_code == 200
+    assert seen["url"] == "https://api.cursor.com/v1/responses"
+
+
 def test_messages_bodies_still_read_only_the_opening_turn(tmp_path):
     from memor.proxy.scope import project_from_body
 
