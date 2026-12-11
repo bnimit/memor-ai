@@ -1,0 +1,101 @@
+{
+  "by_arm": {
+    "bare": {
+      "runs": 8,
+      "resolved": 8,
+      "mean_cost_usd": 0.0871,
+      "mean_turns": 7.5,
+      "lesson_in_context": 0
+    },
+    "memory": {
+      "runs": 8,
+      "resolved": 8,
+      "mean_cost_usd": 0.0866,
+      "mean_turns": 6.75,
+      "lesson_in_context": 6
+    },
+    "placebo": {
+      "runs": 8,
+      "resolved": 8,
+      "mean_cost_usd": 0.0958,
+      "mean_turns": 7.375,
+      "lesson_in_context": 0
+    }
+  },
+  "paired": [
+    {
+      "pair": "agent-detect",
+      "rep": 1,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": -34.4,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": -6.4
+    },
+    {
+      "pair": "agent-detect",
+      "rep": 2,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": -35.8,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": 2.9
+    },
+    {
+      "pair": "project-naming",
+      "rep": 1,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": 2.7,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": 31.2
+    },
+    {
+      "pair": "project-naming",
+      "rep": 2,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": -25.1,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": 12.2
+    },
+    {
+      "pair": "proxy-skip",
+      "rep": 1,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": 31.7,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": 34.7
+    },
+    {
+      "pair": "proxy-skip",
+      "rep": 2,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": 44.6,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": 7.4
+    },
+    {
+      "pair": "similarity-floor",
+      "rep": 1,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": -17.4,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": -15.0
+    },
+    {
+      "pair": "similarity-floor",
+      "rep": 2,
+      "bare_resolved": true,
+      "memory_resolved": true,
+      "memory_cost_delta_pct": -0.0,
+      "placebo_resolved": true,
+      "placebo_cost_delta_pct": 3.2
+    }
+  ],
+  "arm_problems": [],
+  "excluded_runs": 0
+}

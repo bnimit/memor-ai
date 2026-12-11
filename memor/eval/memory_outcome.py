@@ -256,7 +256,33 @@ def seed_store(transcript: Path, db_path: Path, *, embedder=None) -> dict:
     distill_new_sessions(store, embedder, None, set())
     memories = store.db.execute(
         "SELECT COUNT(*) FROM artifacts WHERE kind='memory' AND active=1").fetchone()[0]
+    # The store runs in WAL mode, so until a checkpoint the rows just written
+    # live in the -wal file beside it, not in the file a copy would take.
+    store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    store.db.close()
     return {"chunks": chunks, "memories": int(memories)}
+
+
+def copy_store(src: Path, dest: Path) -> int:
+    """A consistent copy of ``src``, and how many active artifacts it holds.
+
+    Through SQLite's backup API rather than a file copy. The first pilot
+    copied the file, and two of four seeded stores reached their runs empty:
+    whatever was still in the write-ahead log was left behind, depending on
+    when the seeding connection happened to be collected.
+    """
+    import sqlite3
+
+    dest.unlink(missing_ok=True)
+    source = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
+    target = sqlite3.connect(dest)
+    try:
+        source.backup(target)
+        return int(target.execute(
+            "SELECT COUNT(*) FROM artifacts WHERE active=1").fetchone()[0])
+    finally:
+        target.close()
+        source.close()
 
 
 def find_transcript(session_id: str, root: Path | None = None) -> Path | None:
@@ -339,7 +365,10 @@ def run_task(pair: dict, stage: str, arm: str, rep: int, *, db_path: Path | None
         # A copy per run: recall writes its log into the store, and one run's
         # writes must not be another run's starting state.
         run_db = run_dir / "store.db"
-        shutil.copy(db_path, run_db)
+        if copy_store(db_path, run_db) == 0:
+            # Caught before the agent starts, so an empty arm costs nothing.
+            out.error = f"store {db_path} holds no active artifacts"
+            return out
     settings = arm_settings(arm, run_dir / "settings.json", db_path=run_db,
                             log_path=log_path)
     try:
@@ -593,6 +622,12 @@ def main(argv: list[str]) -> int:
     m.add_argument("commit")
     m.add_argument("test_files", nargs="+")
 
+    sm = sub.add_parser("summarize", help="summarize one or more results files")
+    sm.add_argument("results", nargs="+")
+    sm.add_argument("--valid-only", action="store_true",
+                    help="drop runs that are not data before summarizing, so a "
+                         "rerun can replace broken cells")
+
     s = sub.add_parser("seed", help="seed a store from a transcript and report it")
     s.add_argument("transcript")
     s.add_argument("--db", required=True)
@@ -617,6 +652,13 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     if args.cmd == "mine":
         print(json.dumps(mine(args.commit, args.test_files), indent=2))
+        return 0
+    if args.cmd == "summarize":
+        runs = [RunResult(**json.loads(line)) for path in args.results
+                for line in Path(path).read_text().splitlines() if line.strip()]
+        if args.valid_only:
+            runs = [r for r in runs if counts_as_data(r)]
+        print(json.dumps(summarize(runs), indent=2))
         return 0
     if args.cmd == "seed":
         print(json.dumps(seed_store(Path(args.transcript), Path(args.db)), indent=2))

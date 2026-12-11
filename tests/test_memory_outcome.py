@@ -240,3 +240,65 @@ def test_find_transcript(tmp_path):
     assert mo.find_transcript("abc", tmp_path) == t
     assert mo.find_transcript("missing", tmp_path) is None
     assert mo.find_transcript("", tmp_path) is None
+
+
+# -- copying a store -------------------------------------------------------------
+
+
+def test_a_store_copy_sees_rows_still_in_the_write_ahead_log(tmp_path):
+    """The first pilot copied the file and two of four arms recalled nothing."""
+    from memor.daemon import ingest_file
+    from memor.embed.fake import FakeEmbedder
+    from memor.store.sqlite_store import SqliteStore
+
+    transcript = tmp_path / "a.jsonl"
+    transcript.write_text(TRANSCRIPT)
+    src = tmp_path / "live.db"
+    writer = SqliteStore(str(src), dim=16)  # left open: nothing checkpointed
+    ingest_file(transcript, mo.PROJECT, writer, FakeEmbedder(dim=16))
+
+    import shutil
+    import sqlite3
+    naive = tmp_path / "naive.db"
+    shutil.copy(src, naive)
+    try:
+        lost = sqlite3.connect(naive).execute("SELECT COUNT(*) FROM artifacts").fetchone()[0]
+    except sqlite3.DatabaseError:
+        lost = 0
+    assert lost == 0, "precondition: a file copy really does drop WAL rows"
+
+    assert mo.copy_store(src, tmp_path / "copy.db") == 2
+
+
+def test_seeding_leaves_nothing_in_the_write_ahead_log(tmp_path):
+    db, _, _ = _seeded(tmp_path)
+    wal = db.with_name(db.name + "-wal")
+    assert not wal.exists() or wal.stat().st_size == 0
+    assert mo.copy_store(db, tmp_path / "copy.db") >= 2
+
+
+def test_a_run_with_an_empty_store_stops_before_the_agent(tmp_path, monkeypatch):
+    import sqlite3
+    empty = tmp_path / "empty.db"
+    sqlite3.connect(empty).execute(
+        "CREATE TABLE artifacts (id TEXT, active INTEGER)").connection.commit()
+    monkeypatch.setattr(mo, "WORK", tmp_path / "work")
+    monkeypatch.setattr(mo, "snapshot", lambda c, t, dest, **k: dest.mkdir(parents=True) or dest)
+    monkeypatch.setattr(mo, "run_agent", lambda *a, **k: pytest.fail("agent was started"))
+    pair = {"id": "p", "b": {"commit": "x", "test_files": [], "prompt": "",
+                             "fail_to_pass": [], "pass_to_pass": []}}
+    r = mo.run_task(pair, "b", "memory", 1, db_path=empty, args=None)
+    assert not r.ok and "no active artifacts" in r.error
+
+
+def test_summarize_merges_files_and_can_drop_broken_cells(tmp_path, capsys):
+    from dataclasses import asdict
+    first = tmp_path / "pilot.jsonl"
+    first.write_text("\n".join(json.dumps(asdict(r)) for r in [
+        _r("bare"), _r("memory", recalls=1, recalled=False)]) + "\n")
+    rerun = tmp_path / "rerun.jsonl"
+    rerun.write_text(json.dumps(asdict(_r("memory", cost=0.5, recalls=1, recalled=True))) + "\n")
+    assert mo.main(["summarize", str(first), str(rerun), "--valid-only"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["arm_problems"] == [] and out["excluded_runs"] == 0
+    assert out["paired"][0]["memory_cost_delta_pct"] == -50.0
