@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Recall that serves the finding, once and whole
+
+**Fixed**
+
+- **Each finding was injected twice.** The extractive distiller stores a
+  chunk as a memory with identical text, and MMR only pushes a near-duplicate
+  below everything else, so whenever the store held fewer distinct texts than
+  k -- every young project -- the copy was served anyway. In the memory pilot
+  every recall spent half its budget repeating itself. Identical texts now
+  collapse before ranking, keeping the memory at the better rank of the two.
+- **A session's opening request was distilled into its top memory.** A bug
+  report resembles the next bug report more than its own resolution does, and
+  the memory lane reserves it a slot, so in every pilot pair the first memory
+  served was the earlier session's question. A user turn becomes a memory only
+  when it states a decision, lesson or cause; a plain request stays searchable
+  as the transcript chunk it already is.
+- **Recall cut a summary off before the cause.** Each item was cut at 600
+  characters even when the hits used a fraction of the budget. An agent's
+  summary opened with a status paragraph, and the cut fell at "a genuine match
+  scores around 0....". When every hit fits `max_tokens` whole it is now
+  injected whole; a contended budget gets exactly the items it had before.
+
+Replayed over the four pilot stores (`python -m memor.eval.memory_outcome
+replay`): duplicates 2 of 4 items to 0, lesson reaching the model 3 of 4 pairs
+to 4 of 4, tokens injected 482-518 to 323-476. LongMemEval is unchanged at
+95.0% any-hit and 86.7% all-gold. A query-aware excerpt for the contended case
+was built and dropped: it scored 3 of 4, the same as the head cut it would
+have replaced, so it would have changed every busy store's recall on no
+evidence.
+
+**Added**
+
+- `memor.eval.memory_outcome replay`: what recall would inject for each pair's
+  session-B prompt, reseeded from the cached session A with current code. No
+  agent, no cost.
+
 ### Codex through the proxy, and savings in dollars per model
 
 **Added**

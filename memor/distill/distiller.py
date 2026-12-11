@@ -152,6 +152,16 @@ class ExtractiveDistiller:
             if score < MIN_MEMORY_SIGNAL:
                 continue
             mem_type = classify_chunk(c.text)
+            if c.meta.get("role") == "user" and mem_type == "extract":
+                # A request is not a finding. The opening prompt scored as a
+                # high-signal chunk, was copied into a memory, and then ranked
+                # first for the next similar request in every replayed pair:
+                # a bug report resembles the next bug report more than its own
+                # resolution does, and the memory lane reserves it a slot. It
+                # stays searchable as the transcript chunk it already is. A
+                # user turn that states a decision, a lesson or a cause still
+                # classifies as one and is kept.
+                continue
             mid = _store_memory(self.store, self.embedder, c.text, mem_type,
                                 session_id, project, created, [c])
             if mid is not None:

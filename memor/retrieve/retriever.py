@@ -159,6 +159,43 @@ def mmr_select(ranked, vectors: dict, k: int, *, lam: float = MMR_LAMBDA):
 
 
 
+def _identity(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+def collapse_identical(ranked):
+    """Keep one hit per distinct text, at the best rank any copy reached.
+
+    ``mmr_select`` pushes a near-duplicate below everything else but never
+    drops it, so whenever the pool holds fewer than k distinct texts the copy
+    is served anyway. That is every young project: the extractive distiller
+    stores a chunk as a memory with identical text, and a store seeded from
+    one session injected each of its two findings twice -- half the recall
+    budget, every time.
+
+    When a memory and a chunk collide, the memory survives: it is the curated
+    artifact the memory lane exists to serve, and the chunk adds nothing it
+    does not already say. Identity is the text with whitespace and case
+    folded; anything less exact is MMR's job, which weighs it rather than
+    deleting it.
+    """
+    out: list[Hit] = []
+    slot: dict[str, int] = {}
+    for h in ranked:
+        key = _identity(h.artifact.text)
+        if key not in slot:
+            slot[key] = len(out)
+            out.append(h)
+            continue
+        i = slot[key]
+        kept = out[i]
+        if h.artifact.kind == "memory" and kept.artifact.kind != "memory":
+            components = dict(h.components)
+            components["collapsed"] = kept.artifact.id
+            out[i] = Hit(h.artifact, max(h.score, kept.score), components)
+    return out
+
+
 def _containment(query: str, text: str) -> float:
     """Fraction of the query that appears verbatim inside `text`.
 
@@ -384,7 +421,8 @@ class Retriever:
             for did in drop:
                 hits.pop(did, None)
 
-        ranked = sorted(hits.values(), key=lambda h: h.score, reverse=True)
+        ranked = collapse_identical(
+            sorted(hits.values(), key=lambda h: h.score, reverse=True))
         # Diversify over a wider slice than k, so there is something to choose
         # between; taking k first would leave nothing to swap a duplicate for.
         pool = ranked[:max(self.k * 4, self.k)]
@@ -490,5 +528,6 @@ class Retriever:
                                        "recency": round(recency, 3), "kind": a.kind,
                                        "quality": round(q, 3), "edge": 0.0}))
         hits.sort(key=lambda h: h.score, reverse=True)
+        hits = collapse_identical(hits)
         return RetrievalTrace(query=text, scope=scope, candidates=len(arts),
                               hits=hits[:self.k], latency_ms=(time.perf_counter()-t0)*1000)

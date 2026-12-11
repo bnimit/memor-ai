@@ -71,6 +71,13 @@ def _injected_text(artifact, inject_mode: str) -> str:
     return artifact.text
 
 
+def _full_token_count(text: str, artifact) -> int:
+    if text == artifact.text:
+        return artifact.token_count
+    from memor.tokencount import count_tokens
+    return max(1, count_tokens(text))
+
+
 def _injected_token_count_text(text: str, artifact) -> int:
     if text == artifact.text and len(artifact.text) <= _TEXT_TRUNCATE_LEN:
         return artifact.token_count
@@ -162,18 +169,36 @@ def recall(query: str, project: str, db_path: str, *,
     # exist, and cap hit count. Default profile is a no-op pass-through.
     from memor.recall_policy import apply_recall_policy
     hits, _policy_meta = apply_recall_policy(hits, threshold=threshold)
+    # The per-item cut exists to share max_tokens between hits. When every hit
+    # fits whole there is nothing to share, and cutting only loses what a head
+    # cut drops. In the memory pilot (docs/evals/2026-12-11-memory-pilot-
+    # results.md) that was the cause of the bug: an agent's summary opened with
+    # a status paragraph and the cut fell at "a genuine match scores around
+    # 0....". A young project's store is always in this state: two or three
+    # hits, a fraction of the budget. A busy store is not, and keeps exactly
+    # the 600-character items it had.
+    full_cost = sum(_full_token_count(_injected_text(h.artifact, _inject_mode), h.artifact)
+                    for h in hits)
+    whole = max_tokens > 0 and full_cost <= max_tokens
+
+    def _cost(h) -> int:
+        text = _injected_text(h.artifact, _inject_mode)
+        if whole:
+            return _full_token_count(text, h.artifact)
+        return _injected_token_count_text(text, h.artifact)
+
     if max_tokens > 0:
         budget_hits = []
         running = 0
         for h in hits:
-            cost = _injected_token_count_text(_injected_text(h.artifact, _inject_mode), h.artifact)
+            cost = _cost(h)
             if running + cost > max_tokens and budget_hits:
                 break
             budget_hits.append(h)
             running += cost
         hits = budget_hits
     top_score = hits[0].score if hits else 0.0
-    tokens = sum(_injected_token_count_text(_injected_text(h.artifact, _inject_mode), h.artifact) for h in hits)
+    tokens = sum(_cost(h) for h in hits)
 
     if not hits:
         status = "no_hits"
@@ -190,7 +215,10 @@ def recall(query: str, project: str, db_path: str, *,
             a = h.artifact
             kind_tag = a.meta.get("mem_type", a.kind)
             raw_text = _injected_text(a, _inject_mode)
-            text = raw_text if len(raw_text) <= _TEXT_TRUNCATE_LEN else raw_text[:_TEXT_TRUNCATE_LEN] + "..."
+            if whole or len(raw_text) <= _TEXT_TRUNCATE_LEN:
+                text = raw_text
+            else:
+                text = raw_text[:_TEXT_TRUNCATE_LEN] + "..."
             source_parts = []
             sid = a.meta.get("session_id")
             if sid:
