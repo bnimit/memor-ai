@@ -611,6 +611,57 @@ def campaign(args) -> int:
     return 1 if summary["arm_problems"] else 0
 
 
+def replay(pairs: list[dict], *, embedder=None) -> dict:
+    """What recall would inject for each B prompt, with no agent and no cost.
+
+    Reseeds a store from each pair's cached session A with the code as it is
+    now, and serves B's prompt through the same hook the memory arm uses. This
+    is how the pilot's recall defects were confirmed fixed, and it is the check
+    to run after any change to ingest, distillation, retrieval or formatting:
+    if the lesson does not reach the model here, an agent run cannot show that
+    remembering it helps.
+    """
+    import re
+    import tempfile
+
+    from memor.eval.recall_hook import serve
+
+    if embedder is None:
+        from memor.embed.local import LocalEmbedder
+
+        embedder = LocalEmbedder()
+    out = {}
+    for pair in pairs:
+        transcript = WORK / "sessions" / pair["id"] / "a.jsonl"
+        if not transcript.exists():
+            out[pair["id"]] = {"error": "no cached session A; run the campaign first"}
+            continue
+        tmp = Path(tempfile.mkdtemp(prefix="memor-replay-"))
+        try:
+            seed = seed_store(transcript, tmp / "store.db", embedder=embedder)
+            work = tmp / PROJECT
+            work.mkdir()
+            _, rec = serve({"hook_event_name": "UserPromptSubmit",
+                            "session_id": f"replay-{pair['id']}", "cwd": str(work),
+                            "prompt": pair["b"]["prompt"]},
+                           str(tmp / "store.db"), embedder=embedder)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        context = rec["context"]
+        items = re.findall(r"^### \d+\. \[(\w+)\] (.*?)\nSource:", context, re.S | re.M)
+        texts = [" ".join(t.split()).lower() for _, t in items]
+        tokens = re.search(r"\((\d+) tokens", context)
+        out[pair["id"]] = {
+            "seed": seed,
+            "items": [kind for kind, _ in items],
+            "duplicates": len(texts) - len(set(texts)),
+            "lesson_in_context": lesson_reached([rec], pair.get("lesson_markers", [])),
+            "tokens": int(tokens.group(1)) if tokens else 0,
+            "context": context,
+        }
+    return out
+
+
 def main(argv: list[str]) -> int:
     import argparse
 
@@ -621,6 +672,10 @@ def main(argv: list[str]) -> int:
     m = sub.add_parser("mine", help="fail/pass sets for one fix, in snapshot form")
     m.add_argument("commit")
     m.add_argument("test_files", nargs="+")
+
+    rp = sub.add_parser("replay", help="what recall injects for each B prompt, free")
+    rp.add_argument("--pairs", nargs="*", help="pair ids (default: all)")
+    rp.add_argument("--show", action="store_true", help="print the injected context")
 
     sm = sub.add_parser("summarize", help="summarize one or more results files")
     sm.add_argument("results", nargs="+")
@@ -653,6 +708,18 @@ def main(argv: list[str]) -> int:
     if args.cmd == "mine":
         print(json.dumps(mine(args.commit, args.test_files), indent=2))
         return 0
+    if args.cmd == "replay":
+        report = replay(load_pairs(args.pairs))
+        for pid, row in report.items():
+            if "error" in row:
+                print(f"{pid:18} {row['error']}")
+                continue
+            print(f"{pid:18} items={row['items']} duplicates={row['duplicates']} "
+                  f"lesson={row['lesson_in_context']} tokens={row['tokens']}")
+            if args.show:
+                print("    " + row["context"].replace("\n", "\n    "))
+        missed = [p for p, r in report.items() if not r.get("lesson_in_context")]
+        return 1 if missed else 0
     if args.cmd == "summarize":
         runs = [RunResult(**json.loads(line)) for path in args.results
                 for line in Path(path).read_text().splitlines() if line.strip()]

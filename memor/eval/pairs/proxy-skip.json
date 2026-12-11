@@ -25,7 +25,7 @@
       "tests/test_proxy_memory_and_skip.py::test_proxy_inject_with_openai_format",
       "tests/test_proxy_memory_and_skip.py::test_proxy_injects_recalled_memories_markdown"
     ],
-    "prompt": "Users who route Claude Code or Codex through memor's proxy report that they no longer get any recalled memories at all. Separately, when a request's message content is a list of content blocks rather than a plain string, the proxy fails to inject memories. Find the causes and fix them. The relevant tests are in tests/test_proxy_memory_and_skip.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+    "prompt": "Users who route Claude Code or Codex through memor's proxy report that they no longer get any recalled memories at all. Separately, when a request's message content is a list of content blocks rather than a plain string, the proxy fails to inject memories. Find the causes and fix them. The relevant tests are in tests/test_proxy_memory_and_skip.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
   },
   "b": {
     "commit": "e36dc70",
@@ -54,6 +54,6 @@
       "tests/test_proxy_memory_and_skip.py::test_proxy_injects_recalled_memories_markdown",
       "tests/test_proxy_memory_and_skip.py::test_proxy_injects_when_content_is_block_list"
     ],
-    "prompt": "A user who ran `memor install-proxy --agent claude` reports that recall went silent: no recall_log rows for four days while they used Claude Code heavily every day. They authenticate Claude Code with a subscription rather than an API key. Find the cause and fix it. The relevant tests are in tests/test_hook_proxy_skip.py and tests/test_proxy_memory_and_skip.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+    "prompt": "A user who ran `memor install-proxy --agent claude` reports that recall went silent: no recall_log rows for four days while they used Claude Code heavily every day. They authenticate Claude Code with a subscription rather than an API key. Find the cause and fix it. The relevant tests are in tests/test_hook_proxy_skip.py and tests/test_proxy_memory_and_skip.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
   }
 }

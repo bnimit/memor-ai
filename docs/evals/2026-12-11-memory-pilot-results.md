@@ -115,3 +115,27 @@ handicap that has nothing to do with whether remembering helps.
 
 Do not run the full campaign on these four pairs. At 100% resolution and ±20%
 path variance it would spend money to measure the noise floor more precisely.
+
+## Follow-up, same day: the three defects fixed
+
+All three are fixed in production recall and distillation (see the CHANGELOG
+entry "Recall that serves the finding, once and whole"). Replaying the four
+pilot stores with the new code:
+
+| | before | after |
+|---|---|---|
+| duplicate items per recall | 2 of 4 | 0 |
+| pairs where the lesson reached the model | 3 of 4 | 4 of 4 |
+| tokens injected | 482-518 | 323-476 |
+
+Session A's prompt still ranks first in three of four pairs, now as a
+transcript chunk rather than a memory. Changing that means retuning ranking
+weights for every store, which needs a retrieval measurement, not four
+replays. These four stores were the development set for the fixes, so they
+cannot also be the evidence that the fixes generalise; new pairs will be.
+
+The replays also showed the eval's own prompts were unrealistic: each ended
+with grading boilerplate ("the test files are restored from git before
+grading…"), 40% of the recall query, which made lines about test runs look
+relevant to it. Pair prompts now end the way a person would write the request.
+Pilot results above were produced with the old prompts.

@@ -302,3 +302,19 @@ def test_summarize_merges_files_and_can_drop_broken_cells(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["arm_problems"] == [] and out["excluded_runs"] == 0
     assert out["paired"][0]["memory_cost_delta_pct"] == -50.0
+
+
+def test_replay_reports_what_recall_would_inject(tmp_path, monkeypatch):
+    from memor.embed.fake import FakeEmbedder
+
+    monkeypatch.setattr(mo, "WORK", tmp_path)
+    cached = tmp_path / "sessions" / "p1"
+    cached.mkdir(parents=True)
+    (cached / "a.jsonl").write_text(TRANSCRIPT)
+    pair = {"id": "p1", "lesson_markers": ["0.05"],
+            "b": {"prompt": _prompt(tmp_path / "x" / mo.PROJECT)["prompt"]}}
+    missing = {"id": "p2", "lesson_markers": [], "b": {"prompt": "anything"}}
+    report = mo.replay([pair, missing], embedder=FakeEmbedder(dim=16))
+    assert report["p1"]["duplicates"] == 0
+    assert report["p1"]["items"]
+    assert "error" in report["p2"]

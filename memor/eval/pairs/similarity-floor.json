@@ -18,7 +18,7 @@
       "tests/test_similarity_floor.py::test_the_gate_can_still_be_disabled"
     ],
     "pass_to_pass": [],
-    "prompt": "Recall misses memories that are plainly relevant. Asking \"prune deactivated distilled memories\" returns nothing, although the store holds 11 artifacts about exactly that, and across ten realistic questions about half come back empty. Find the cause and fix it. The relevant tests are in tests/test_similarity_floor.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+    "prompt": "Recall misses memories that are plainly relevant. Asking \"prune deactivated distilled memories\" returns nothing, although the store holds 11 artifacts about exactly that, and across ten realistic questions about half come back empty. Find the cause and fix it. The relevant tests are in tests/test_similarity_floor.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
   },
   "b": {
     "commit": "0e102a2",
@@ -35,6 +35,6 @@
       "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_the_default_is_not_zero",
       "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_unset_env_uses_the_recall_default"
     ],
-    "prompt": "The Claude Code hook answers \"no relevant memories for project ... yet\" on prompts where calling recall() directly, with the same query against the same store, returns several good hits. The hook finds less than recall itself does. Find the cause and fix it. The relevant tests are in tests/test_hook_min_similarity.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+    "prompt": "The Claude Code hook answers \"no relevant memories for project ... yet\" on prompts where calling recall() directly, with the same query against the same store, returns several good hits. The hook finds less than recall itself does. Find the cause and fix it. The relevant tests are in tests/test_hook_min_similarity.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
   }
 }

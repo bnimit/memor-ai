@@ -21,7 +21,7 @@
       "tests/test_worktree_project.py::test_a_plain_directory_still_uses_its_own_name",
       "tests/test_worktree_project.py::test_an_ordinary_repository_is_unchanged"
     ],
-    "prompt": "Memories recorded while working in a git worktree of a repository never show up while working in the main checkout, and sibling worktrees cannot see each other's memories either. Find the cause and fix it. The relevant tests are in tests/test_worktree_project.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+    "prompt": "Memories recorded while working in a git worktree of a repository never show up while working in the main checkout, and sibling worktrees cannot see each other's memories either. Find the cause and fix it. The relevant tests are in tests/test_worktree_project.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
   },
   "b": {
     "commit": "9f2a168",
@@ -56,6 +56,6 @@
       "tests/test_ingest_cursor.py::test_tool_call_bubble_is_ingested_with_its_result",
       "tests/test_ingest_cursor.py::test_workspace_map_resolves_project_for_its_composers"
     ],
-    "prompt": "The Cursor ingest tests fail on Linux CI but pass on macOS: on CI every inferred Cursor project comes back \"unknown\". Find the cause and fix it. The relevant tests are in tests/test_ingest_cursor.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+    "prompt": "The Cursor ingest tests fail on Linux CI but pass on macOS: on CI every inferred Cursor project comes back \"unknown\". Find the cause and fix it. The relevant tests are in tests/test_ingest_cursor.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
   }
 }
