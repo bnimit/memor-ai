@@ -1,0 +1,75 @@
+{
+  "id": "agent-detect",
+  "shape": "debug-recurrence",
+  "placebo_from": "similarity-floor",
+  "lesson": "detect_agent identifies Codex by fields in the hook payload; a field another agent also sends (permission_mode on every Claude Code payload) gets that agent misread as Codex. Codex is keyed on model and turn_id instead.",
+  "lesson_markers": [
+    "turn_id"
+  ],
+  "a": {
+    "commit": "17de9c9",
+    "test_files": [
+      "tests/test_multi_agent_hook.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_multi_agent_hook.py::test_claude_with_permission_mode_is_not_codex",
+      "tests/test_multi_agent_hook.py::test_detect_codex_by_turn_id"
+    ],
+    "pass_to_pass": [
+      "tests/test_multi_agent_hook.py::test_agent_breakdown",
+      "tests/test_multi_agent_hook.py::test_detect_claude_code",
+      "tests/test_multi_agent_hook.py::test_detect_codex",
+      "tests/test_multi_agent_hook.py::test_detect_copilot",
+      "tests/test_multi_agent_hook.py::test_detect_unknown_defaults_to_claude",
+      "tests/test_multi_agent_hook.py::test_format_response_claude",
+      "tests/test_multi_agent_hook.py::test_format_response_codex",
+      "tests/test_multi_agent_hook.py::test_format_response_copilot",
+      "tests/test_multi_agent_hook.py::test_handle_request_claude_format",
+      "tests/test_multi_agent_hook.py::test_handle_request_codex_format",
+      "tests/test_multi_agent_hook.py::test_handle_request_copilot_format",
+      "tests/test_multi_agent_hook.py::test_handle_request_logs_agent",
+      "tests/test_multi_agent_hook.py::test_install_hook_codex",
+      "tests/test_multi_agent_hook.py::test_install_hook_codex_updates_existing",
+      "tests/test_multi_agent_hook.py::test_install_hook_copilot",
+      "tests/test_multi_agent_hook.py::test_log_recall_defaults_to_claude",
+      "tests/test_multi_agent_hook.py::test_log_recall_stores_agent",
+      "tests/test_multi_agent_hook.py::test_migrate_agent_column"
+    ],
+    "prompt": "The dashboard's agent breakdown shows Codex activity on a machine where Codex has never been used; the prompts were actually sent from Claude Code. Find the cause and fix it. The relevant tests are in tests/test_multi_agent_hook.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  },
+  "b": {
+    "commit": "d4354aa",
+    "test_files": [
+      "tests/test_multi_agent_hook.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_multi_agent_hook.py::test_cursor_model_is_not_mistaken_for_codex",
+      "tests/test_multi_agent_hook.py::test_detect_cursor",
+      "tests/test_multi_agent_hook.py::test_detect_cursor_by_version_field",
+      "tests/test_multi_agent_hook.py::test_handle_request_cursor_resolves_project_from_workspace_roots"
+    ],
+    "pass_to_pass": [
+      "tests/test_multi_agent_hook.py::test_agent_breakdown",
+      "tests/test_multi_agent_hook.py::test_claude_with_permission_mode_is_not_codex",
+      "tests/test_multi_agent_hook.py::test_detect_claude_code",
+      "tests/test_multi_agent_hook.py::test_detect_codex",
+      "tests/test_multi_agent_hook.py::test_detect_codex_by_turn_id",
+      "tests/test_multi_agent_hook.py::test_detect_copilot",
+      "tests/test_multi_agent_hook.py::test_detect_unknown_defaults_to_claude",
+      "tests/test_multi_agent_hook.py::test_format_response_claude",
+      "tests/test_multi_agent_hook.py::test_format_response_codex",
+      "tests/test_multi_agent_hook.py::test_format_response_copilot",
+      "tests/test_multi_agent_hook.py::test_handle_request_claude_format",
+      "tests/test_multi_agent_hook.py::test_handle_request_codex_format",
+      "tests/test_multi_agent_hook.py::test_handle_request_copilot_format",
+      "tests/test_multi_agent_hook.py::test_handle_request_logs_agent",
+      "tests/test_multi_agent_hook.py::test_install_hook_codex",
+      "tests/test_multi_agent_hook.py::test_install_hook_codex_updates_existing",
+      "tests/test_multi_agent_hook.py::test_install_hook_copilot",
+      "tests/test_multi_agent_hook.py::test_log_recall_defaults_to_claude",
+      "tests/test_multi_agent_hook.py::test_log_recall_stores_agent",
+      "tests/test_multi_agent_hook.py::test_migrate_agent_column"
+    ],
+    "prompt": "Prompts sent from Cursor are recorded as Codex in the dashboard, and their recalls are scoped to the project \"unknown\", so nothing relevant is ever injected into Cursor. A captured Cursor hook payload is in the tests. Find the cause and fix it. The relevant tests are in tests/test_multi_agent_hook.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  }
+}

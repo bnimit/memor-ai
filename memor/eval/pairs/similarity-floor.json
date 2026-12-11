@@ -1,0 +1,40 @@
+{
+  "id": "similarity-floor",
+  "shape": "debug-recurrence",
+  "placebo_from": "agent-detect",
+  "lesson": "These static embeddings score a genuinely good match near cosine 0.05, so a similarity floor of 0.0 sits inside the noise band and silently rejects real hits. The floor is -0.05, and every caller has to follow that one constant.",
+  "lesson_markers": [
+    "0.05"
+  ],
+  "a": {
+    "commit": "5558300",
+    "test_files": [
+      "tests/test_similarity_floor.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_similarity_floor.py::test_a_slightly_negative_candidate_is_kept",
+      "tests/test_similarity_floor.py::test_floor_is_below_zero",
+      "tests/test_similarity_floor.py::test_retriever_default_matches_recall_default",
+      "tests/test_similarity_floor.py::test_the_gate_can_still_be_disabled"
+    ],
+    "pass_to_pass": [],
+    "prompt": "Recall misses memories that are plainly relevant. Asking \"prune deactivated distilled memories\" returns nothing, although the store holds 11 artifacts about exactly that, and across ten realistic questions about half come back empty. Find the cause and fix it. The relevant tests are in tests/test_similarity_floor.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  },
+  "b": {
+    "commit": "0e102a2",
+    "test_files": [
+      "tests/test_hook_min_similarity.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_the_source_no_longer_hardcodes_zero"
+    ],
+    "pass_to_pass": [
+      "tests/test_hook_min_similarity.py::TestEndToEnd::test_the_hook_gate_does_not_discard_real_hits",
+      "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_a_malformed_override_falls_back_to_the_default",
+      "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_an_explicit_override_still_wins",
+      "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_the_default_is_not_zero",
+      "tests/test_hook_min_similarity.py::TestSimilarityDefault::test_unset_env_uses_the_recall_default"
+    ],
+    "prompt": "The Claude Code hook answers \"no relevant memories for project ... yet\" on prompts where calling recall() directly, with the same query against the same store, returns several good hits. The hook finds less than recall itself does. Find the cause and fix it. The relevant tests are in tests/test_hook_min_similarity.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  }
+}

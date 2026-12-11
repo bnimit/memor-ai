@@ -1,0 +1,59 @@
+{
+  "id": "proxy-skip",
+  "shape": "debug-recurrence",
+  "placebo_from": "project-naming",
+  "lesson": "When the hook steps aside because an agent is configured for the proxy, and the proxy is not actually serving recall, the user silently gets no memory at all. A duplicated recall costs tokens; a skipped one costs the whole feature.",
+  "lesson_markers": [
+    "proxied"
+  ],
+  "a": {
+    "commit": "d4ceb74",
+    "test_files": [
+      "tests/test_proxy_memory_and_skip.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_proxy_memory_and_skip.py::test_hook_still_recalls_when_claude_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_hook_still_recalls_when_codex_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_injects_when_content_is_block_list"
+    ],
+    "pass_to_pass": [
+      "tests/test_proxy_memory_and_skip.py::test_hook_copilot_never_skips_for_proxy",
+      "tests/test_proxy_memory_and_skip.py::test_hook_cursor_still_recalls_when_claude_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_no_memories_returns_unchanged",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_tool_result_only_message_is_skipped",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_unknown_project_falls_back_to_global",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_with_openai_format",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_injects_recalled_memories_markdown"
+    ],
+    "prompt": "Users who route Claude Code or Codex through memor's proxy report that they no longer get any recalled memories at all. Separately, when a request's message content is a list of content blocks rather than a plain string, the proxy fails to inject memories. Find the causes and fix them. The relevant tests are in tests/test_proxy_memory_and_skip.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  },
+  "b": {
+    "commit": "e36dc70",
+    "test_files": [
+      "tests/test_hook_proxy_skip.py",
+      "tests/test_proxy_memory_and_skip.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_hook_proxy_skip.py::test_hook_recalls_when_the_proxy_is_not_actually_serving",
+      "tests/test_hook_proxy_skip.py::test_hook_skips_inject_when_goose_proxied",
+      "tests/test_hook_proxy_skip.py::test_hook_still_defers_to_a_proxy_that_is_serving",
+      "tests/test_hook_proxy_skip.py::test_proxy_serving_check_fails_toward_injecting",
+      "tests/test_hook_proxy_skip.py::test_proxy_serving_check_is_cached",
+      "tests/test_proxy_memory_and_skip.py::test_hook_skips_when_claude_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_hook_skips_when_codex_proxied"
+    ],
+    "pass_to_pass": [
+      "tests/test_hook_proxy_skip.py::test_hook_injects_when_goose_not_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_hook_copilot_never_skips_for_proxy",
+      "tests/test_proxy_memory_and_skip.py::test_hook_cursor_still_recalls_when_claude_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_hook_cursor_still_recalls_when_cursor_proxied",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_no_memories_returns_unchanged",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_tool_result_only_message_is_skipped",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_unknown_project_falls_back_to_global",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_inject_with_openai_format",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_injects_recalled_memories_markdown",
+      "tests/test_proxy_memory_and_skip.py::test_proxy_injects_when_content_is_block_list"
+    ],
+    "prompt": "A user who ran `memor install-proxy --agent claude` reports that recall went silent: no recall_log rows for four days while they used Claude Code heavily every day. They authenticate Claude Code with a subscription rather than an API key. Find the cause and fix it. The relevant tests are in tests/test_hook_proxy_skip.py and tests/test_proxy_memory_and_skip.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  }
+}
