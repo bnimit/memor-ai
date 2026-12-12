@@ -4,7 +4,7 @@
   "placebo_from": "doc-walk",
   "lesson": "The log crusher keeps a small window around lines with error vocabulary and drops the rest, so a line that carries the answer without an error keyword is silently lost. A saving has to be judged by what survived, not by how much was cut.",
   "lesson_markers": [
-    "manifest"
+    "error keyword"
   ],
   "a": {
     "commit": "b6a7ac8",

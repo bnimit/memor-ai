@@ -4,7 +4,7 @@
   "placebo_from": "doc-walk",
   "lesson": "run_pipeline's compression and its bookkeeping are one unit: what gets stored and recorded after a rewrite decides whether the rewrite is kept, so a failure there throws the compression away.",
   "lesson_markers": [
-    "run_pipeline"
+    "proxy/pipeline.py"
   ],
   "a": {
     "commit": "38bdd2b",
