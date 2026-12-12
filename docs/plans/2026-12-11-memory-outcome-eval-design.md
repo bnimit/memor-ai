@@ -1,6 +1,6 @@
 # Design: does recalling an earlier session help the agent?
 
-Status: **built; pilot run 2026-12-11, results in `../evals/2026-12-11-memory-pilot-results.md`.** Written 2026-12-11, and committed before any
+Status: **pilot run 2026-12-11 (`../evals/2026-12-11-memory-pilot-results.md`); full run 2026-12-12, no effect (`../evals/2026-12-12-memory-full-results.md`).** Written 2026-12-11, and committed before any
 pilot result existed, so that the bar below cannot be fitted to the data.
 Harness: `memor/eval/memory_outcome.py`. Pairs: `memor/eval/pairs/`.
 

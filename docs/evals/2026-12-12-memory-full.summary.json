@@ -1,0 +1,335 @@
+{
+  "model": "claude-sonnet-5-5",
+  "reps": 3,
+  "arms": [
+    "bare",
+    "memory",
+    "placebo"
+  ],
+  "pairs": [
+    "daemon-cpu",
+    "dashboard-cache",
+    "doc-walk",
+    "fetched-hook",
+    "idle-banner",
+    "json-verbatim",
+    "ledger-pipeline",
+    "log-answer",
+    "worth-population"
+  ],
+  "summary": {
+    "by_arm": {
+      "bare": {
+        "runs": 27,
+        "resolved": 27,
+        "mean_cost_usd": 0.1196,
+        "mean_turns": 8.1481,
+        "lesson_in_context": 0
+      },
+      "memory": {
+        "runs": 27,
+        "resolved": 27,
+        "mean_cost_usd": 0.115,
+        "mean_turns": 7.5556,
+        "lesson_in_context": 27
+      },
+      "placebo": {
+        "runs": 27,
+        "resolved": 27,
+        "mean_cost_usd": 0.1207,
+        "mean_turns": 7.6296,
+        "lesson_in_context": 0
+      }
+    },
+    "paired": [
+      {
+        "pair": "daemon-cpu",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 3.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 1.2
+      },
+      {
+        "pair": "daemon-cpu",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 21.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -5.5
+      },
+      {
+        "pair": "daemon-cpu",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -15.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 10.0
+      },
+      {
+        "pair": "dashboard-cache",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 56.6,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 12.3
+      },
+      {
+        "pair": "dashboard-cache",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 10.4,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 16.3
+      },
+      {
+        "pair": "dashboard-cache",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -22.6,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -21.7
+      },
+      {
+        "pair": "doc-walk",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -20.2,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -4.6
+      },
+      {
+        "pair": "doc-walk",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -11.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -1.5
+      },
+      {
+        "pair": "doc-walk",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -3.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 10.9
+      },
+      {
+        "pair": "fetched-hook",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 8.8,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -1.6
+      },
+      {
+        "pair": "fetched-hook",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 5.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 20.1
+      },
+      {
+        "pair": "fetched-hook",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -0.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 0.3
+      },
+      {
+        "pair": "idle-banner",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 27.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -7.3
+      },
+      {
+        "pair": "idle-banner",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -5.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 7.1
+      },
+      {
+        "pair": "idle-banner",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 12.8,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -6.4
+      },
+      {
+        "pair": "json-verbatim",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 9.1,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 4.6
+      },
+      {
+        "pair": "json-verbatim",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 8.7,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -6.2
+      },
+      {
+        "pair": "json-verbatim",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -7.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 13.1
+      },
+      {
+        "pair": "ledger-pipeline",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 22.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -0.3
+      },
+      {
+        "pair": "ledger-pipeline",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -20.5,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 22.9
+      },
+      {
+        "pair": "ledger-pipeline",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -15.6,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 41.6
+      },
+      {
+        "pair": "log-answer",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 19.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 32.4
+      },
+      {
+        "pair": "log-answer",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -44.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -20.5
+      },
+      {
+        "pair": "log-answer",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -0.3,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -14.6
+      },
+      {
+        "pair": "worth-population",
+        "rep": 1,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -22.0,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -7.9
+      },
+      {
+        "pair": "worth-population",
+        "rep": 2,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": 7.7,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": 29.3
+      },
+      {
+        "pair": "worth-population",
+        "rep": 3,
+        "bare_resolved": true,
+        "memory_resolved": true,
+        "memory_cost_delta_pct": -18.1,
+        "placebo_resolved": true,
+        "placebo_cost_delta_pct": -23.7
+      }
+    ],
+    "verdict": {
+      "call": "no effect",
+      "memory_vs_bare": {
+        "arm": "memory",
+        "against": "bare",
+        "cells": 27,
+        "resolved": 27,
+        "against_resolved": 27,
+        "cost_delta_pct": [
+          0.2,
+          -7.8,
+          8.2
+        ],
+        "call": "no effect"
+      },
+      "memory_vs_placebo": {
+        "arm": "memory",
+        "against": "placebo",
+        "cells": 27,
+        "resolved": 27,
+        "against_resolved": 27,
+        "cost_delta_pct": [
+          -2.0,
+          -10.2,
+          6.3
+        ],
+        "call": "no effect"
+      },
+      "placebo_vs_bare": {
+        "arm": "placebo",
+        "against": "bare",
+        "cells": 27,
+        "resolved": 27,
+        "against_resolved": 27,
+        "cost_delta_pct": [
+          3.7,
+          -2.8,
+          10.2
+        ],
+        "call": "no effect"
+      }
+    },
+    "arm_problems": [],
+    "excluded_runs": 0,
+    "spent_usd_b": 9.5922
+  }
+}
