@@ -1,0 +1,60 @@
+{
+  "id": "dashboard-cache",
+  "shape": "debug-recurrence",
+  "placebo_from": "worth-population",
+  "lesson": "A dashboard figure that is right in the API and wrong on screen is usually a stale page in the browser, not a backend bug: the page carries its own JavaScript, and the /api/version self-reload only runs once a fresh page has loaded.",
+  "lesson_markers": [
+    "/api/version"
+  ],
+  "a": {
+    "commit": "27bb4b5",
+    "test_files": [
+      "tests/test_dashboard_compression_panel.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_dashboard_compression_panel.py::test_version_endpoint_fingerprints_the_served_page"
+    ],
+    "pass_to_pass": [
+      "tests/test_dashboard_compression_panel.py::test_cheaper_verdict_renders_a_saving_as_negative",
+      "tests/test_dashboard_compression_panel.py::test_dearer_verdict_renders_an_increase_as_positive",
+      "tests/test_dashboard_compression_panel.py::test_headline_leads_with_the_compressible_rate",
+      "tests/test_dashboard_compression_panel.py::test_hook_savings_render_without_a_cache_caveat",
+      "tests/test_dashboard_compression_panel.py::test_insufficient_data_says_so",
+      "tests/test_dashboard_compression_panel.py::test_large_numbers_use_thousands_grouping",
+      "tests/test_dashboard_compression_panel.py::test_missing_hook_path_prompts_installation",
+      "tests/test_dashboard_compression_panel.py::test_negative_net_is_stated_plainly",
+      "tests/test_dashboard_compression_panel.py::test_no_effect_withholds_the_aggregate",
+      "tests/test_dashboard_compression_panel.py::test_panel_survives_an_empty_ledger",
+      "tests/test_dashboard_compression_panel.py::test_partial_usage_coverage_is_labelled_an_upper_bound",
+      "tests/test_dashboard_compression_panel.py::test_savings_by_period_handles_empty_ledger",
+      "tests/test_dashboard_compression_panel.py::test_savings_by_period_splits_hook_from_proxy",
+      "tests/test_dashboard_compression_panel.py::test_savings_periods_endpoint_serves_all_three_buckets",
+      "tests/test_dashboard_compression_panel.py::test_savings_periods_rejects_out_of_range_days",
+      "tests/test_dashboard_compression_panel.py::test_unmeasured_cache_is_not_shown_as_zero",
+      "tests/test_dashboard_compression_panel.py::test_unreported_writes_are_labelled_a_floor"
+    ],
+    "prompt": "A user had the dashboard open in a tab across an upgrade and never saw the new section. The page polls its data every 30 seconds but keeps rendering the old markup indefinitely, and restarting the service does not help. Make an open tab notice that the page changed. The relevant tests are in tests/test_dashboard_compression_panel.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "11b2859",
+    "test_files": [
+      "tests/test_dashboard.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_dashboard.py::test_page_is_never_served_from_cache"
+    ],
+    "pass_to_pass": [
+      "tests/test_dashboard.py::test_efficiency_empty_db",
+      "tests/test_dashboard.py::test_efficiency_endpoint",
+      "tests/test_dashboard.py::test_empty_db",
+      "tests/test_dashboard.py::test_health_endpoint",
+      "tests/test_dashboard.py::test_index_html_served",
+      "tests/test_dashboard.py::test_projects_endpoint",
+      "tests/test_dashboard.py::test_recalls_endpoint",
+      "tests/test_dashboard.py::test_recalls_filter_by_project",
+      "tests/test_dashboard.py::test_savings_endpoint",
+      "tests/test_dashboard.py::test_summary_endpoint"
+    ],
+    "prompt": "The dashboard's lifetime savings figure is wrong on screen: the API returns 2,453,627 while the open tab keeps showing the 30-day number. Find the cause and fix it. The relevant tests are in tests/test_dashboard.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

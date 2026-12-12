@@ -1,0 +1,71 @@
+{
+  "id": "idle-banner",
+  "shape": "debug-recurrence",
+  "placebo_from": "json-verbatim",
+  "lesson": "Each compression path's idleness is measured from the newest row in proxy_savings, and only real traffic writes a row, so anything that fixes a path without traffic leaves it reported as idle.",
+  "lesson_markers": [
+    "idle_days"
+  ],
+  "a": {
+    "commit": "95afca6",
+    "test_files": [
+      "tests/test_dashboard_agent_desk.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_dashboard_agent_desk.py::test_a_path_that_never_ran_is_not_reported_as_stale",
+      "tests/test_dashboard_agent_desk.py::test_health_reports_how_long_each_compression_path_has_been_silent"
+    ],
+    "pass_to_pass": [
+      "tests/test_dashboard_agent_desk.py::test_agent_desk_endpoint",
+      "tests/test_dashboard_agent_desk.py::test_agent_desk_reports_what_the_agent_wrote",
+      "tests/test_dashboard_agent_desk.py::test_claude_contribution_counts_pre_meta_chunks",
+      "tests/test_dashboard_agent_desk.py::test_compression_endpoint",
+      "tests/test_dashboard_agent_desk.py::test_dashboard_html_has_compression_panel",
+      "tests/test_dashboard_agent_desk.py::test_dashboard_html_has_desk_tabs",
+      "tests/test_dashboard_agent_desk.py::test_dashboard_html_has_recall_worth_panel",
+      "tests/test_dashboard_agent_desk.py::test_efficiency_carries_its_own_latency",
+      "tests/test_dashboard_agent_desk.py::test_hero_heading_and_value_do_not_disagree",
+      "tests/test_dashboard_agent_desk.py::test_hero_leads_with_the_total_that_never_falls",
+      "tests/test_dashboard_agent_desk.py::test_moved_sections_are_nested_in_the_pane_that_loads_them",
+      "tests/test_dashboard_agent_desk.py::test_overview_is_split_from_the_evidence_behind_it",
+      "tests/test_dashboard_agent_desk.py::test_read_only_agent_is_visibly_empty",
+      "tests/test_dashboard_agent_desk.py::test_recall_trend_filter_by_agent",
+      "tests/test_dashboard_agent_desk.py::test_recall_worth_endpoint",
+      "tests/test_dashboard_agent_desk.py::test_savings_ledger_includes_cumulative",
+      "tests/test_dashboard_agent_desk.py::test_the_split_did_not_duplicate_or_drop_any_element"
+    ],
+    "prompt": "The compression services were not running for two weeks and nothing in the product said so: the savings curve just stopped moving, which looks exactly like a quiet fortnight. The dashboard should say when a compression path, the hook or the proxy, has gone silent, without flagging a path that has never run. The relevant tests are in tests/test_dashboard_agent_desk.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "a0dd5a2",
+    "test_files": [
+      "tests/test_dashboard_agent_desk.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_dashboard_agent_desk.py::test_a_reinstalled_path_is_not_reported_as_idle"
+    ],
+    "pass_to_pass": [
+      "tests/test_dashboard_agent_desk.py::test_a_path_that_never_ran_is_not_reported_as_stale",
+      "tests/test_dashboard_agent_desk.py::test_a_path_that_never_ran_is_still_not_reported_as_stale",
+      "tests/test_dashboard_agent_desk.py::test_agent_desk_endpoint",
+      "tests/test_dashboard_agent_desk.py::test_agent_desk_reports_what_the_agent_wrote",
+      "tests/test_dashboard_agent_desk.py::test_claude_contribution_counts_pre_meta_chunks",
+      "tests/test_dashboard_agent_desk.py::test_compression_endpoint",
+      "tests/test_dashboard_agent_desk.py::test_dashboard_html_has_compression_panel",
+      "tests/test_dashboard_agent_desk.py::test_dashboard_html_has_desk_tabs",
+      "tests/test_dashboard_agent_desk.py::test_dashboard_html_has_recall_worth_panel",
+      "tests/test_dashboard_agent_desk.py::test_efficiency_carries_its_own_latency",
+      "tests/test_dashboard_agent_desk.py::test_health_reports_how_long_each_compression_path_has_been_silent",
+      "tests/test_dashboard_agent_desk.py::test_hero_heading_and_value_do_not_disagree",
+      "tests/test_dashboard_agent_desk.py::test_hero_leads_with_the_total_that_never_falls",
+      "tests/test_dashboard_agent_desk.py::test_moved_sections_are_nested_in_the_pane_that_loads_them",
+      "tests/test_dashboard_agent_desk.py::test_overview_is_split_from_the_evidence_behind_it",
+      "tests/test_dashboard_agent_desk.py::test_read_only_agent_is_visibly_empty",
+      "tests/test_dashboard_agent_desk.py::test_recall_trend_filter_by_agent",
+      "tests/test_dashboard_agent_desk.py::test_recall_worth_endpoint",
+      "tests/test_dashboard_agent_desk.py::test_savings_ledger_includes_cumulative",
+      "tests/test_dashboard_agent_desk.py::test_the_split_did_not_duplicate_or_drop_any_element"
+    ],
+    "prompt": "After reinstalling, the proxy is healthy on :8421 and the compression hook is back in settings.json, but the dashboard still says 'No compression recorded on hook (15.4d) and proxy (15.4d)'. Find the cause and fix it. The relevant tests are in tests/test_dashboard_agent_desk.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

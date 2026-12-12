@@ -1,0 +1,53 @@
+{
+  "id": "ledger-pipeline",
+  "shape": "same-area",
+  "placebo_from": "doc-walk",
+  "lesson": "run_pipeline's compression and its bookkeeping are one unit: what gets stored and recorded after a rewrite decides whether the rewrite is kept, so a failure there throws the compression away.",
+  "lesson_markers": [
+    "run_pipeline"
+  ],
+  "a": {
+    "commit": "38bdd2b",
+    "test_files": [
+      "tests/test_proxy_pipeline.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_proxy_pipeline.py::test_incompressible_payload_left_verbatim",
+      "tests/test_proxy_pipeline.py::test_tokens_after_includes_ccr_marker"
+    ],
+    "pass_to_pass": [
+      "tests/test_proxy_pipeline.py::test_anthropic_compresses_only_latest_tool_result",
+      "tests/test_proxy_pipeline.py::test_apply_payload_text_immutable",
+      "tests/test_proxy_pipeline.py::test_content_types_tracked",
+      "tests/test_proxy_pipeline.py::test_extract_anthropic_multiple_tool_results",
+      "tests/test_proxy_pipeline.py::test_extract_openai_trailing_tools",
+      "tests/test_proxy_pipeline.py::test_no_tool_payloads_passthrough",
+      "tests/test_proxy_pipeline.py::test_openai_compresses_trailing_tool_messages"
+    ],
+    "prompt": "The proxy overstates its savings: the marker line it prepends to a compressed payload is never counted, and payloads the compressor returned unchanged still get a marker and a stored blob. Find the causes and fix them. The relevant tests are in tests/test_proxy_pipeline.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "4806cdc",
+    "test_files": [
+      "tests/test_pipeline_positional.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_pipeline_positional.py::test_unstorable_blob_leaves_the_payload_verbatim"
+    ],
+    "pass_to_pass": [
+      "tests/test_pipeline_positional.py::test_a_locked_ledger_does_not_discard_compression",
+      "tests/test_pipeline_positional.py::test_a_single_read_is_never_skeletonized",
+      "tests/test_pipeline_positional.py::test_already_compressed_payloads_are_not_recounted",
+      "tests/test_pipeline_positional.py::test_code_savings_are_attributed_to_a_code_content_type",
+      "tests/test_pipeline_positional.py::test_compressed_older_read_is_still_valid_python",
+      "tests/test_pipeline_positional.py::test_disabled_by_default_leaves_older_reads_alone",
+      "tests/test_pipeline_positional.py::test_enabling_actually_saves_tokens",
+      "tests/test_pipeline_positional.py::test_marker_detection_tolerates_leading_whitespace",
+      "tests/test_pipeline_positional.py::test_newest_read_of_a_file_is_left_byte_exact",
+      "tests/test_pipeline_positional.py::test_non_python_older_reads_are_not_skeletonized",
+      "tests/test_pipeline_positional.py::test_recency_is_per_file",
+      "tests/test_pipeline_positional.py::test_unresolvable_origin_is_never_skeletonized"
+    ],
+    "prompt": "Since I enabled the proxy, 219 consecutive requests were forwarded uncompressed with zero saved, and proxy.log has hundreds of `sqlite3.OperationalError: database is locked`. Find the cause and fix it. The relevant tests are in tests/test_pipeline_positional.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

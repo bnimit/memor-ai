@@ -1,0 +1,40 @@
+{
+  "id": "daemon-cpu",
+  "shape": "debug-recurrence",
+  "placebo_from": "fetched-hook",
+  "lesson": "The daemon's new_ingested flag re-runs the whole post-ingest pipeline on every poll it is set, so any unit that is re-read each poll keeps the daemon busy forever.",
+  "lesson_markers": [
+    "new_ingested"
+  ],
+  "a": {
+    "commit": "e201249",
+    "test_files": [
+      "tests/test_daemon_failed_unit_retry.py",
+      "tests/test_kimi_attachment_turns.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_daemon_failed_unit_retry.py::test_a_changed_file_is_tried_again",
+      "tests/test_daemon_failed_unit_retry.py::test_failing_unit_is_not_retried_forever",
+      "tests/test_kimi_attachment_turns.py::test_content_part_with_non_string_text_is_skipped",
+      "tests/test_kimi_attachment_turns.py::test_flattens_a_plain_string",
+      "tests/test_kimi_attachment_turns.py::test_flattens_content_blocks_and_drops_images",
+      "tests/test_kimi_attachment_turns.py::test_parse_wire_survives_a_list_user_input",
+      "tests/test_kimi_attachment_turns.py::test_unknown_shapes_are_empty_not_fatal"
+    ],
+    "pass_to_pass": [],
+    "prompt": "The daemon used 340 minutes of CPU in 10 hours and never goes idle. Two Kimi sessions fail to parse on every poll, because their user_input is a list of content blocks when a turn carries an attachment, and a unit that fails is picked up again on every 30-second poll forever. Find the causes and fix them. The relevant tests are in tests/test_daemon_failed_unit_retry.py and tests/test_kimi_attachment_turns.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "47be3aa",
+    "test_files": [
+      "tests/test_daemon_ingest_skip.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_daemon_ingest_skip.py::test_poll_defers_excess_units",
+      "tests/test_daemon_ingest_skip.py::test_reingest_all_existing_returns_zero_and_does_not_embed",
+      "tests/test_daemon_ingest_skip.py::test_reingest_skips_embed_for_existing_ids"
+    ],
+    "pass_to_pass": [],
+    "prompt": "The daemon keeps CPU near a full core while I work in long Claude Code sessions. Every time a session file changes it seems to redo far more work than the new lines need. Find the cause and fix it. The relevant tests are in tests/test_daemon_ingest_skip.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

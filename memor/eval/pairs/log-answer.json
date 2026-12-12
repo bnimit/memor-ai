@@ -1,0 +1,53 @@
+{
+  "id": "log-answer",
+  "shape": "debug-recurrence",
+  "placebo_from": "doc-walk",
+  "lesson": "The log crusher keeps a small window around lines with error vocabulary and drops the rest, so a line that carries the answer without an error keyword is silently lost. A saving has to be judged by what survived, not by how much was cut.",
+  "lesson_markers": [
+    "manifest"
+  ],
+  "a": {
+    "commit": "b6a7ac8",
+    "test_files": [
+      "tests/test_compress_logs.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_compress_logs.py::test_git_log_stat_keeps_changed_files",
+      "tests/test_compress_logs.py::test_run_summary_survives_even_when_not_in_last_lines"
+    ],
+    "pass_to_pass": [
+      "tests/test_compress_logs.py::test_log_keeps_error_drops_info_noise",
+      "tests/test_compress_logs.py::test_manifest_with_incidental_dates_is_not_gutted"
+    ],
+    "prompt": "memor's log compressor is returning confident wrong answers. Compressing the output of `gh pr view --files`, a list of 84 changed paths where three lines happen to carry an ISO date, comes back with only the first and last five paths. And when a test run's summary line is not among the last few lines of the output, the summary disappears. Find the causes and fix them. The relevant tests are in tests/test_compress_logs.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "fadad5e",
+    "test_files": [
+      "tests/test_bench_server_log.py",
+      "tests/test_compress_logs.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_bench_server_log.py::test_every_distinct_signal_survives",
+      "tests/test_compress_logs.py::test_chained_python_traceback_is_one_unit",
+      "tests/test_compress_logs.py::test_identical_tracebacks_are_kept_once",
+      "tests/test_compress_logs.py::test_repeated_records_keep_first_last_and_count",
+      "tests/test_compress_logs.py::test_server_error_responses_survive",
+      "tests/test_compress_logs.py::test_traceback_keeps_exception_line_without_error_vocabulary",
+      "tests/test_compress_logs.py::test_warn_lines_survive_without_error_vocabulary"
+    ],
+    "pass_to_pass": [
+      "tests/test_bench_server_log.py::test_log_reaches_the_crusher_through_the_hook",
+      "tests/test_bench_server_log.py::test_same_seed_same_log",
+      "tests/test_compress_logs.py::test_fenced_code_inside_a_log_is_not_crushed",
+      "tests/test_compress_logs.py::test_git_log_stat_keeps_changed_files",
+      "tests/test_compress_logs.py::test_java_stack_trace_keeps_frames_and_cause",
+      "tests/test_compress_logs.py::test_log_keeps_error_drops_info_noise",
+      "tests/test_compress_logs.py::test_manifest_with_incidental_dates_is_not_gutted",
+      "tests/test_compress_logs.py::test_run_summary_survives_even_when_not_in_last_lines",
+      "tests/test_compress_logs.py::test_run_summary_survives_through_real_detection",
+      "tests/test_compress_logs.py::test_test_runner_failures_are_never_collapsed"
+    ],
+    "prompt": "Running memor's log compressor over a real server incident log loses what matters: an httpx.ReadTimeout traceback comes back without its exception line, most WARN lines and the 5xx responses are gone, and yet 51 identical copies of one pool-timeout error are all kept. The incident benchmark in scripts/bench_server_log.py should report on these too. Find the causes and fix them. The relevant tests are in tests/test_bench_server_log.py and tests/test_compress_logs.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

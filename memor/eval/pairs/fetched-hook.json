@@ -1,0 +1,41 @@
+{
+  "id": "fetched-hook",
+  "shape": "debug-recurrence",
+  "placebo_from": "dashboard-cache",
+  "lesson": "Fetched documents are released from the source-code guard by their provenance header inside the classifier, so any path that calls the guard directly instead of going through compress_text never sees that release.",
+  "lesson_markers": [
+    "looks_like_source"
+  ],
+  "a": {
+    "commit": "4a348a0",
+    "test_files": [
+      "tests/test_compress_fetched.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_compress_fetched.py::test_fetched_document_actually_compresses",
+      "tests/test_compress_fetched.py::test_fetched_document_is_not_classified_as_source"
+    ],
+    "pass_to_pass": [
+      "tests/test_compress_fetched.py::test_fenced_code_survives_verbatim",
+      "tests/test_compress_fetched.py::test_real_file_read_is_still_protected"
+    ],
+    "prompt": "Fetched documentation pages are never compressed. A doc page with even one fenced code sample is treated as source code and held verbatim, which keeps about 5% of context uncompressed. Pages fetched from the web should compress unless they are mostly code. Find the cause and fix it. The relevant tests are in tests/test_compress_fetched.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "149a6ef",
+    "test_files": [
+      "tests/test_compress_fetched.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_compress_fetched.py::test_hook_path_also_releases_fetched_documents"
+    ],
+    "pass_to_pass": [
+      "tests/test_compress_fetched.py::test_fenced_code_survives_verbatim",
+      "tests/test_compress_fetched.py::test_fetched_document_actually_compresses",
+      "tests/test_compress_fetched.py::test_fetched_document_is_not_classified_as_source",
+      "tests/test_compress_fetched.py::test_hook_still_refuses_a_real_file_read",
+      "tests/test_compress_fetched.py::test_real_file_read_is_still_protected"
+    ],
+    "prompt": "Fetched documentation pages are supposed to compress now, and they do when I call the compressor from Python, but in Claude Code the PostToolUse compression hook still passes them through untouched. Find the cause and fix it. The relevant tests are in tests/test_compress_fetched.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

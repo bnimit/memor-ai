@@ -75,6 +75,57 @@ against `bare`, then `memory` against `placebo`:
 same arm varied by up to 21% in cost, so a smaller effect is invisible at this
 sample size and claiming one would be claiming noise.
 
+## Full run: registered 2026-12-12, before any of its session-B runs
+
+The pilot's four pairs were the development set for the recall fixes that
+followed it (`a10f6e1`): every change was replayed against their stores until
+it served their lessons. They cannot also test those fixes, so the full run
+uses nine new pairs and none of the pilot's.
+
+| pair | shape | A teaches | B |
+|---|---|---|---|
+| log-answer | recurrence | `b6a7ac8`: the log crusher dropped a manifest and a run summary | `fadad5e`: tracebacks, WARN and 5xx lines lost; repeats kept |
+| fetched-hook | recurrence | `4a348a0`: fetched documents released from the source guard by provenance | `149a6ef`: the hook calls the guard directly and never sees the release |
+| json-verbatim | same area | `5c9d346`: long JSON values truncated, non-ASCII inflated | `1a58b52`: a browser page cut to a stub and reported as a 98% saving |
+| dashboard-cache | recurrence | `27bb4b5`: an open tab renders stale markup across an upgrade | `11b2859`: the API is right and the screen is wrong |
+| idle-banner | recurrence | `95afca6`: report how long each compression path has been silent | `a0dd5a2`: the warning outlives the reinstall that fixed it |
+| doc-walk | same area | `95f0b1b`: a nested repository is a boundary for document watching | `67eeb7e`: the scan still walks every nested repo before filtering |
+| worth-population | same area | `05720a7`: cache overhead priced from passthrough traffic | `4505a8a`: hook rows counted as proxied; hook savings presented as billable |
+| ledger-pipeline | same area | `38bdd2b`: the CCR marker uncounted, unchanged payloads still rewritten | `4806cdc`: a locked ledger write discards a finished compression |
+| daemon-cpu | recurrence | `e201249`: a failing unit re-read every poll keeps the daemon busy | `47be3aa`: unchanged chunks re-embedded on every file change |
+
+Chosen from the history by one rule: a later fix with tests whose earlier
+fix, also with tests, is in the same code and carries something the later one
+needs. Every fail-to-pass set was mined in the snapshot construction. A's
+tests for `e201249` are narrowed to the two files about the retry loop and the
+Kimi parse; its other two test files fail to collect at the parent for
+reasons unrelated to the lesson.
+
+**Prompts keep naming the test files.** Withholding them would make the tasks
+harder, but four of the nine B tests assert names or wording the fix
+introduces (`MAX_UNITS_PER_POLL`, an exact report sentence, a four-value
+benchmark return). Without the tests every arm would fail on naming, not on
+knowledge, and the run would measure guessing. These tasks are not harder
+than the pilot's by size (B fixes average 67 changed source lines against
+61), so every arm may again resolve everything. If so, the decision rests on
+cost alone, which the bar already allows for.
+
+**Lesson markers** are a diagnostic, not an outcome. They are fixed from
+session A's stored memories after A runs and before any B run, and recorded in
+the pair files at that commit.
+
+**The decision is code.** `verdict()` in the harness applies the bar above
+over matched cells (a pair-rep counts only where both arms produced data).
+Memory against placebo uses the direct paired delta, memory cost over placebo
+cost, not the difference of the two deltas against bare. Applied to the pilot
+it returns the published figures and "no effect".
+
+**Fixed for the run:** recall as of `a10f6e1`, unchanged until the run ends;
+`claude-sonnet-5-5`; 3 reps of 3 arms of 9 pairs, 81 B runs, arm order
+shuffled within each cell (seed 0); at most 40 turns and $1.50 per run; one
+agent at a time. A campaign cap stops the run early if reached. The cells run
+rep by rep, so a stop loses the end of the last rep, not a pair.
+
 ## What this does not show
 
 - **The pairs come from this repository.** It is one codebase, written by the

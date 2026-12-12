@@ -208,6 +208,63 @@ def test_summary_pairs_within_pair_and_rep():
     assert "memory_cost_delta_pct" not in row2
 
 
+def _cells(costs, *, resolved=None):
+    """One pair-rep per entry of ``costs``: (bare, memory, placebo) cost."""
+    out = []
+    for i, (b, m, p) in enumerate(costs):
+        ok = (resolved or {}).get(i, {})
+        out += [_r("bare", pair=f"p{i}", cost=b, resolved=ok.get("bare", True)),
+                _r("memory", pair=f"p{i}", cost=m, recalls=1, recalled=True,
+                   resolved=ok.get("memory", True)),
+                _r("placebo", pair=f"p{i}", cost=p, recalls=1, recalled=True,
+                   resolved=ok.get("placebo", True))]
+    return out
+
+
+def test_mean_ci_matches_a_hand_computed_interval():
+    # mean 2, sd sqrt(2), n 2: half-width 12.706 * sqrt(2) / sqrt(2)
+    assert mo.mean_ci([1.0, 3.0]) == (2.0, -10.7, 14.7)
+    assert mo.mean_ci([5.0]) is None
+
+
+def test_cheaper_with_a_ci_below_zero_but_not_by_15_percent_is_no_effect():
+    v = mo.verdict(_cells([(1.0, 0.9, 1.0), (1.0, 0.91, 1.0), (1.0, 0.89, 1.0)]))
+    assert v["memory_vs_bare"]["call"] == "no effect"
+    assert v["call"] == "no effect"
+
+
+def test_memory_helps_only_if_it_also_beats_placebo():
+    cheap = [(1.0, 0.6, 1.0), (1.0, 0.62, 1.0), (1.0, 0.58, 1.0), (1.0, 0.61, 1.0)]
+    assert mo.verdict(_cells(cheap))["call"] == "helps"
+    # The placebo is just as cheap: extra context helped, memory did not.
+    same = [(b, m, m) for b, m, _ in cheap]
+    v = mo.verdict(_cells(same))
+    assert v["memory_vs_bare"]["call"] == "helps"
+    assert v["memory_vs_placebo"]["call"] == "no effect"
+    assert v["call"] == "no effect"
+
+
+def test_three_more_resolves_helps_and_one_fewer_harms():
+    costs = [(1.0, 1.0, 1.0)] * 4
+    unresolved_bare = {i: {"bare": False, "placebo": False} for i in range(3)}
+    assert mo.verdict(_cells(costs, resolved=unresolved_bare))["call"] == "helps"
+    one_lost = {0: {"memory": False}}
+    assert mo.verdict(_cells(costs, resolved=one_lost))["call"] == "harms"
+
+
+def test_a_cost_ci_above_zero_harms():
+    v = mo.verdict(_cells([(1.0, 1.3, 1.0), (1.0, 1.25, 1.0), (1.0, 1.35, 1.0)]))
+    assert v["memory_vs_bare"]["call"] == "harms"
+    assert v["call"] == "harms"
+
+
+def test_an_excluded_run_removes_its_cell_from_both_sides():
+    results = _cells([(1.0, 1.0, 1.0)] * 3)
+    results[1] = _r("memory", pair="p0", recalls=1, recalled=False, resolved=False)
+    c = mo.compare(results, "memory", "bare")
+    assert c["cells"] == 2 and c["resolved"] == 2 and c["against_resolved"] == 2
+
+
 # -- the pairs themselves ------------------------------------------------------------
 
 

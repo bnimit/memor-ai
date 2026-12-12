@@ -1,0 +1,66 @@
+{
+  "id": "json-verbatim",
+  "shape": "same-area",
+  "placebo_from": "daemon-cpu",
+  "lesson": "The JSON crusher truncates long string values unless their key is on a verbatim list, and the report counts whatever was cut as a saving, so a value that was the whole point of the call shows up as the largest saving.",
+  "lesson_markers": [
+    "json_crush"
+  ],
+  "a": {
+    "commit": "5c9d346",
+    "test_files": [
+      "tests/test_compress_json.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_compress_json.py::test_diffs_and_tracebacks_are_never_truncated",
+      "tests/test_compress_json.py::test_long_string_values_are_truncated",
+      "tests/test_compress_json.py::test_non_ascii_payloads_are_not_inflated",
+      "tests/test_compress_json.py::test_output_is_never_longer_than_the_input"
+    ],
+    "pass_to_pass": [
+      "tests/test_compress_json.py::test_json_array_keeps_structure_shrinks",
+      "tests/test_compress_json.py::test_nested_arrays_are_sampled",
+      "tests/test_compress_json.py::test_nested_sampling_keeps_error_items",
+      "tests/test_compress_json.py::test_small_arrays_are_untouched",
+      "tests/test_compress_json.py::test_truncated_values_keep_the_payload_parseable"
+    ],
+    "prompt": "Two problems with JSON compression. Payloads containing accented or other non-ASCII characters come back larger than they went in. And long string values are kept whole however long they are, so a payload with a few huge fields barely shrinks. Fix both, and never truncate diffs or tracebacks. The relevant tests are in tests/test_compress_json.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "1a58b52",
+    "test_files": [
+      "tests/test_compress_json.py",
+      "tests/test_compress_search.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_compress_json.py::test_page_content_is_not_elided_to_a_stub",
+      "tests/test_compress_search.py::test_failure_footer_survives",
+      "tests/test_compress_search.py::test_trailing_status_footer_survives"
+    ],
+    "pass_to_pass": [
+      "tests/test_compress_json.py::test_diffs_and_tracebacks_are_never_truncated",
+      "tests/test_compress_json.py::test_json_array_keeps_structure_shrinks",
+      "tests/test_compress_json.py::test_long_string_values_are_truncated",
+      "tests/test_compress_json.py::test_nested_arrays_are_sampled",
+      "tests/test_compress_json.py::test_nested_sampling_keeps_error_items",
+      "tests/test_compress_json.py::test_non_ascii_payloads_are_not_inflated",
+      "tests/test_compress_json.py::test_output_is_never_longer_than_the_input",
+      "tests/test_compress_json.py::test_small_arrays_are_untouched",
+      "tests/test_compress_json.py::test_truncated_values_keep_the_payload_parseable",
+      "tests/test_compress_search.py::test_duplicate_content_folds_into_one_line_with_all_locations",
+      "tests/test_compress_search.py::test_every_distinct_match_survives",
+      "tests/test_compress_search.py::test_every_file_survives",
+      "tests/test_compress_search.py::test_every_line_number_survives",
+      "tests/test_compress_search.py::test_grep_context_separator_is_understood",
+      "tests/test_compress_search.py::test_mixed_payload_without_enough_matches_is_left_alone",
+      "tests/test_compress_search.py::test_never_returns_something_longer",
+      "tests/test_compress_search.py::test_ordering_is_preserved",
+      "tests/test_compress_search.py::test_real_shaped_results_compress",
+      "tests/test_compress_search.py::test_repeated_paths_are_folded_once",
+      "tests/test_compress_search.py::test_search_type_routes_here",
+      "tests/test_compress_search.py::test_short_payloads_are_untouched",
+      "tests/test_compress_search.py::test_unstructured_text_is_left_alone"
+    ],
+    "prompt": "The compression report shows its biggest per-tool saving, 98%, on jcode's browser tool, yet the agent ends up without the page it navigated to read. Separately, search output that ends in a status footer, like 'Completed: 2 succeeded, 0 failed' or a failure summary, loses the footer. Find the causes and fix them. The relevant tests are in tests/test_compress_json.py and tests/test_compress_search.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

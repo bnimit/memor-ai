@@ -1,0 +1,75 @@
+{
+  "id": "doc-walk",
+  "shape": "same-area",
+  "placebo_from": "ledger-pipeline",
+  "lesson": "The document scan finds nested repositories and filters their files out after rglob has already walked them, so every nested clone is still visited in full.",
+  "lesson_markers": [
+    "rglob"
+  ],
+  "a": {
+    "commit": "95f0b1b",
+    "test_files": [
+      "tests/test_document_watch.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_document_watch.py::test_a_nested_repo_is_a_boundary"
+    ],
+    "pass_to_pass": [
+      "tests/test_document_watch.py::test_a_credentials_file_is_never_ingested",
+      "tests/test_document_watch.py::test_a_note_is_dated_by_its_file_not_the_epoch",
+      "tests/test_document_watch.py::test_a_watched_note_is_actually_recallable",
+      "tests/test_document_watch.py::test_an_edited_note_does_not_leave_its_old_claims_recallable",
+      "tests/test_document_watch.py::test_an_empty_file_is_skipped",
+      "tests/test_document_watch.py::test_an_oversized_file_is_not_a_note",
+      "tests/test_document_watch.py::test_an_unchanged_file_reingests_to_the_same_rows",
+      "tests/test_document_watch.py::test_documents_are_off_until_a_folder_is_watched",
+      "tests/test_document_watch.py::test_fingerprint_changes_only_with_content",
+      "tests/test_document_watch.py::test_maintenance_never_retires_a_note_for_being_unread",
+      "tests/test_document_watch.py::test_markdown_and_plain_text_are_both_accepted",
+      "tests/test_document_watch.py::test_nested_notes_share_one_project",
+      "tests/test_document_watch.py::test_scanning_a_missing_directory_is_not_an_error",
+      "tests/test_document_watch.py::test_secret_filename_matching_is_broad_but_not_greedy",
+      "tests/test_document_watch.py::test_secrets_are_redacted_before_a_note_reaches_the_store",
+      "tests/test_document_watch.py::test_source_code_and_dependencies_are_not_documents",
+      "tests/test_document_watch.py::test_state_key_is_stable_and_namespaced",
+      "tests/test_document_watch.py::test_the_distiller_does_not_treat_notes_as_sessions",
+      "tests/test_document_watch.py::test_the_watched_root_may_itself_be_a_repo",
+      "tests/test_document_watch.py::test_watched_documents_reach_the_daemon_registry"
+    ],
+    "prompt": "Watching ~/Documents for notes would ingest 3,194 files: three loose markdown notes sit above fourteen cloned repositories, and the watcher walks straight into all of them. A nested git repository should be a boundary, except for the watched folder itself. The relevant tests are in tests/test_document_watch.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  },
+  "b": {
+    "commit": "67eeb7e",
+    "test_files": [
+      "tests/test_document_watch.py"
+    ],
+    "fail_to_pass": [
+      "tests/test_document_watch.py::test_hidden_directories_are_never_walked"
+    ],
+    "pass_to_pass": [
+      "tests/test_document_watch.py::test_a_credentials_file_is_never_ingested",
+      "tests/test_document_watch.py::test_a_nested_repo_is_a_boundary",
+      "tests/test_document_watch.py::test_a_note_is_dated_by_its_file_not_the_epoch",
+      "tests/test_document_watch.py::test_a_pruned_walk_does_not_descend_into_nested_repos",
+      "tests/test_document_watch.py::test_a_watched_note_is_actually_recallable",
+      "tests/test_document_watch.py::test_an_edited_note_does_not_leave_its_old_claims_recallable",
+      "tests/test_document_watch.py::test_an_empty_file_is_skipped",
+      "tests/test_document_watch.py::test_an_oversized_file_is_not_a_note",
+      "tests/test_document_watch.py::test_an_unchanged_file_reingests_to_the_same_rows",
+      "tests/test_document_watch.py::test_documents_are_off_until_a_folder_is_watched",
+      "tests/test_document_watch.py::test_fingerprint_changes_only_with_content",
+      "tests/test_document_watch.py::test_maintenance_never_retires_a_note_for_being_unread",
+      "tests/test_document_watch.py::test_markdown_and_plain_text_are_both_accepted",
+      "tests/test_document_watch.py::test_nested_notes_share_one_project",
+      "tests/test_document_watch.py::test_scanning_a_missing_directory_is_not_an_error",
+      "tests/test_document_watch.py::test_secret_filename_matching_is_broad_but_not_greedy",
+      "tests/test_document_watch.py::test_secrets_are_redacted_before_a_note_reaches_the_store",
+      "tests/test_document_watch.py::test_source_code_and_dependencies_are_not_documents",
+      "tests/test_document_watch.py::test_state_key_is_stable_and_namespaced",
+      "tests/test_document_watch.py::test_the_distiller_does_not_treat_notes_as_sessions",
+      "tests/test_document_watch.py::test_the_watched_root_may_itself_be_a_repo",
+      "tests/test_document_watch.py::test_watched_documents_reach_the_daemon_registry"
+    ],
+    "prompt": "Scanning one watched folder took 115 seconds to return 6 files, and the daemon polls every 30 seconds, so document watching falls permanently behind on the first folder anyone points it at. Find the cause and fix it. The relevant tests are in tests/test_document_watch.py. Run them to see the failures, then fix the source so they pass. Don't edit the tests."
+  }
+}

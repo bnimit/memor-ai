@@ -481,6 +481,77 @@ def _mean(xs: list[float]) -> float | None:
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
+# Two-sided 95% Student t quantiles by degrees of freedom; 1.96 beyond 30.
+_T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+        2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
+        2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]
+
+HELP_RESOLVES = 3        # pair-reps more resolved than the comparison arm
+HELP_COST_PCT = -15.0    # mean paired cost delta, with a CI that excludes zero
+
+
+def mean_ci(xs: list[float]) -> tuple[float, float, float] | None:
+    """Mean and 95% t-interval; None for fewer than two values."""
+    n = len(xs)
+    if n < 2:
+        return None
+    m = sum(xs) / n
+    sd = (sum((x - m) ** 2 for x in xs) / (n - 1)) ** 0.5
+    half = (_T95[n - 2] if n - 1 <= len(_T95) else 1.96) * sd / n ** 0.5
+    return (round(m, 1), round(m - half, 1), round(m + half, 1))
+
+
+def compare(results: list[RunResult], arm: str, against: str) -> dict:
+    """The design's rule for one arm against another, over matched cells.
+
+    Only pair-reps where both arms produced data count, so an excluded run
+    removes its cell from both sides instead of tilting the resolve count.
+    """
+    data = [r for r in results if counts_as_data(r)]
+    cells = {}
+    for r in data:
+        cells.setdefault((r.pair, r.rep), {})[r.arm] = r
+    matched = [c for c in cells.values() if arm in c and against in c]
+    resolved = sum(c[arm].resolved for c in matched)
+    base_resolved = sum(c[against].resolved for c in matched)
+    deltas = [(c[arm].cost_usd - c[against].cost_usd) / c[against].cost_usd * 100
+              for c in matched
+              if c[arm].cost_usd is not None and c[against].cost_usd]
+    ci = mean_ci(deltas)
+    if resolved - base_resolved >= HELP_RESOLVES:
+        call = "helps"
+    elif resolved < base_resolved:
+        call = "harms"
+    elif ci and ci[0] <= HELP_COST_PCT and ci[2] < 0:
+        call = "helps"
+    elif ci and ci[1] > 0:
+        call = "harms"
+    else:
+        call = "no effect"
+    return {"arm": arm, "against": against, "cells": len(matched),
+            "resolved": resolved, "against_resolved": base_resolved,
+            "cost_delta_pct": ci, "call": call}
+
+
+def verdict(results: list[RunResult]) -> dict:
+    """The pre-registered decision (docs/plans/2026-12-11-memory-outcome-eval-design.md).
+
+    Memory helps only if it beats both ``bare`` and ``placebo``: beating
+    ``bare`` alone shows that extra context helps, which is not memor's claim.
+    """
+    vs_bare = compare(results, "memory", "bare")
+    vs_placebo = compare(results, "memory", "placebo")
+    if vs_bare["call"] == "harms":
+        call = "harms"
+    elif vs_bare["call"] == "helps" and vs_placebo["call"] == "helps":
+        call = "helps"
+    else:
+        call = "no effect"
+    return {"call": call, "memory_vs_bare": vs_bare,
+            "memory_vs_placebo": vs_placebo,
+            "placebo_vs_bare": compare(results, "placebo", "bare")}
+
+
 def summarize(results: list[RunResult]) -> dict:
     data = [r for r in results if counts_as_data(r)]
     by_arm = {}
@@ -512,7 +583,8 @@ def summarize(results: list[RunResult]) -> dict:
                     row[f"{arm}_cost_delta_pct"] = round(
                         (other.cost_usd - base.cost_usd) / base.cost_usd * 100, 1)
             paired.append(row)
-    return {"by_arm": by_arm, "paired": paired, "arm_problems": arm_problems(results),
+    return {"by_arm": by_arm, "paired": paired, "verdict": verdict(results),
+            "arm_problems": arm_problems(results),
             "excluded_runs": sum(1 for r in results if r.stage == "b" and not counts_as_data(r))}
 
 
