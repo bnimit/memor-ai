@@ -98,7 +98,7 @@ test that the agent can run.
 
 ## What happened during the run
 
-The container restarted at cell 72 of 81 and killed the campaign; the session
+The container restarted at cell 72 of 81 and killed the campaign, probably because the session
 looked idle once the watcher stopped at its two-hour limit. The 71 recorded
 runs were kept. The ten missing rep-3 cells (json-verbatim placebo, and every
 arm of ledger-pipeline, log-answer and worth-population) were run afterwards
