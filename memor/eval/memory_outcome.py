@@ -641,7 +641,8 @@ def campaign(args) -> int:
 
     rng = random.Random(args.seed)
     cells = []
-    for rep in range(1, args.reps + 1):
+    first = getattr(args, "first_rep", 1)
+    for rep in range(first, first + args.reps):
         for pair in pairs:
             arms = list(args.arms)
             rng.shuffle(arms)  # order within a cell is not a confound
@@ -763,6 +764,8 @@ def main(argv: list[str]) -> int:
     r.add_argument("--pairs", nargs="*", help="pair ids (default: all)")
     r.add_argument("--arms", nargs="*", default=list(ARMS), choices=ARMS)
     r.add_argument("--reps", type=int, default=2)
+    r.add_argument("--first-rep", type=int, default=1,
+                   help="number the reps from here, to finish a campaign that was cut off")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--max-turns", type=int, default=DEFAULT_MAX_TURNS)
     r.add_argument("--max-budget-usd", type=float, default=DEFAULT_RUN_BUDGET_USD,
