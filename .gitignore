@@ -19,3 +19,6 @@ scratch_*.py
 uv.lock
 
 .DS_Store
+
+# real-session eval: the user's own cases and transcripts, never committed
+/eval-private/
