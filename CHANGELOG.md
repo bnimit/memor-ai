@@ -4,6 +4,52 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Retrieval answers within scope, and distillation follows corrections
+
+Prompted by an outside review of whether a fresh agent can pick up where
+another left off. Each fix has a test that fails on the previous code.
+
+**Fixed**
+
+- **A project's memories could vanish behind another project's.** Vector
+  search took the nearest 200 rows across the whole store, then filtered by
+  project, kind and time. A closer or larger neighbouring project left fewer
+  results, or none, and lexical search was then skipped too. Search is now
+  exact within scope: it widens when the first pass is saturated and, past
+  sqlite-vec's 4,096-row cap, scans only the in-scope rows. Adding unrelated
+  projects no longer changes a project's results.
+- **Similarity was not cosine.** The store reported `1 - L2` while every
+  threshold and comment called it cosine. Rankings were unaffected (vectors
+  are unit-length), and the recall floor keeps exactly its old effect: it is
+  now written as cosine 0.44875, the conversion of the old -0.05. Two dedup
+  checks written in cosine now actually fire: global promotion's 0.85
+  (previously cosine 0.989) and fact dedup's 0.92 (previously 0.997), so
+  fewer near-duplicate memories are stored.
+- **Excluded hits cost slots.** The live session's own transcript and
+  already-served memories were removed after the top k was chosen, leaving
+  holes. They are now excluded before ranking, the proxy excludes its own
+  session too, and graph expansion can no longer pull in another project's
+  or the live session's chunks.
+- **A reversed decision stayed distilled.** Sessions were distilled once, on
+  first sight. A session that changes is now re-distilled after ten quiet
+  minutes, and the memories the new pass overturned are retired, reversibly
+  and with their source links kept. Existing sessions adopt their current
+  state on upgrade without being re-distilled.
+
+**Added**
+
+- **Exact identifiers are looked up even when nothing scores as similar.**
+  With the dense channel empty, a rare `snake_case` name, path, commit hash,
+  error code or flag in the question is searched as a phrase. Plain words are
+  still never searched alone, and an identifier found in more than 1% of the
+  store is not treated as evidence.
+
+**Upgrade note**
+
+- `MEMOR_MIN_SIMILARITY` is now read as cosine. If you set it on the old
+  scale, convert with `cos = 1 - (1 - old)^2 / 2`: an old 0.0 is 0.5, and an
+  old -0.05 is 0.44875.
+
 ### Codex through the proxy, and savings in dollars per model
 
 **Added**
