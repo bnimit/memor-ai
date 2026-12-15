@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-15
+
 ### Retrieval answers within scope, and distillation follows corrections
 
 Prompted by an outside review of whether a fresh agent can pick up where
