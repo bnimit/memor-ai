@@ -295,9 +295,15 @@ class Retriever:
         # separates on-topic (positive cosine) from off-topic (negative), so this
         # stops a generic multi-word query from OR-matching weak, off-topic terms
         # when nothing in the project is actually relevant.
+        #
+        # With dense empty, an exact identifier still gets its own chance:
+        # a rare `snake_name`, path or hash that appears verbatim is evidence
+        # by itself, where an ordinary word is not. See retrieve.identifiers.
         lexical = []
         if dense and hasattr(self.store, 'search_lexical'):
             lexical = self.store.search_lexical(text, scope, self.k)
+        elif not dense and hasattr(self.store, 'search_identifiers'):
+            lexical = self.store.search_identifiers(text, scope, self.k)
 
         # Memory lane: a separate KNN restricted to distilled memories.
         #

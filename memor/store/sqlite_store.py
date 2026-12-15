@@ -1044,6 +1044,34 @@ class SqliteStore:
         match = " OR ".join(self._selective_terms(terms))
         return self._lexical_match(match, scope, k)
 
+    #: An identifier found in more than this share of the corpus no longer
+    #: picks anything out (``README.md``, ``main.py``), so it is not searched.
+    _IDENTIFIER_DF_SHARE = 0.01
+    #: Floor for that ceiling, so a young store can still match an identifier
+    #: that a handful of its documents share.
+    _IDENTIFIER_DF_MIN = 25
+
+    def search_identifiers(self, query: str, scope: Scope, k: int) -> list[tuple[Artifact, float]]:
+        """Artifacts containing a rare identifier from ``query`` verbatim.
+
+        The lexical channel for when dense similarity found nothing: see
+        :mod:`memor.retrieve.identifiers`. Plain words are never searched here.
+        """
+        from memor.retrieve.identifiers import identifier_phrases
+        phrases = identifier_phrases(query)
+        if not phrases:
+            return []
+        total = self._corpus_size() or 0
+        ceiling = max(self._IDENTIFIER_DF_MIN, total * self._IDENTIFIER_DF_SHARE)
+        rare = []
+        for phrase in phrases:
+            df = self._document_frequency(phrase)
+            if df and df <= ceiling:
+                rare.append(phrase)
+        if not rare:
+            return []
+        return self._lexical_match(" OR ".join(rare), scope, k)
+
     def _lexical_match(self, match: str, scope: Scope, k: int) -> list[tuple[Artifact, float]]:
         """Run an FTS5 MATCH expression within scope, best BM25 first."""
         where, params = _scope_where(scope)
