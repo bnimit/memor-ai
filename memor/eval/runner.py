@@ -73,7 +73,8 @@ def run_ablation(*, query, project, relevant_ids, store, embedder, k=8):
     return out
 
 def run_contradiction_eval(*, query, project, stale_id, current_id, store, embedder,
-                           k=8, min_similarity=0.0):
+                           k=8, min_similarity=0.5):
+    # 0.5 cosine is the old ``1 - L2`` floor of 0.0 this eval was written with.
     r = Retriever(store, embedder, k=k, edge_expand=True, min_similarity=min_similarity)
     ids = [h.artifact.id for h in r.query(query, Scope(project=project)).hits]
     return (current_id in ids) and (stale_id not in ids)

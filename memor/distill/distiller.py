@@ -23,11 +23,11 @@ def _store_memory(store, embedder, text: str, mem_type: str, session_id: str,
                   project: str, created: float, source_chunks: list[Artifact]) -> str | None:
     """Store a single memory with dedup and soft temporal disputes.
 
-    Exact near-duplicates (store sim mapping to true cosine ≥ 0.92) are skipped.
+    Exact near-duplicates (cosine ≥ 0.92) are skipped.
     Semantic updates no longer hard-deactivate the older memory: they record a
     dispute so recall can demote or drop it when the flag is on.
     """
-    from memor.retrieve.similarity import stored_sim_to_cosine, DISPUTE_COSINE_HI
+    from memor.retrieve.similarity import DISPUTE_COSINE_HI
     from memor.supersession import find_and_record_disputes
 
     mid = f"mem:{session_id}:{hashlib.sha1(text.encode()).hexdigest()[:8]}"
@@ -35,7 +35,7 @@ def _store_memory(store, embedder, text: str, mem_type: str, session_id: str,
     existing = store.search(vec, Scope(project=project, kinds=["memory"]), k=8)
     if existing:
         old_art, sim = existing[0]
-        if stored_sim_to_cosine(sim) >= DISPUTE_COSINE_HI:
+        if sim >= DISPUTE_COSINE_HI:
             return None
     art = Artifact(
         id=mid, kind="memory", project=project, source="distill",
@@ -81,11 +81,8 @@ class Distiller:
                     Scope(project=project, kinds=["memory"]), k=1,
                 )
                 if prior and prior[0][0].id != mid:
-                    from memor.retrieve.similarity import (
-                        DISPUTE_COSINE_LO, stored_sim_to_cosine,
-                    )
-                    cos = stored_sim_to_cosine(prior[0][1])
-                    if cos >= DISPUTE_COSINE_LO:
+                    from memor.retrieve.similarity import DISPUTE_COSINE_LO
+                    if prior[0][1] >= DISPUTE_COSINE_LO:
                         self.store.add_dispute(prior[0][0].id, mid)
                         self.store.recompute_validity(prior[0][0].id)
             new_ids.append(mid)

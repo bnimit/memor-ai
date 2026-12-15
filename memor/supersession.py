@@ -14,7 +14,6 @@ from memor.retrieve.similarity import (
     DISPUTE_COSINE_HI,
     DISPUTE_COSINE_LO,
     cosine_in_dispute_band,
-    stored_sim_to_cosine,
 )
 from memor.types import Scope
 
@@ -113,14 +112,14 @@ def find_and_record_disputes(store, embedder, memory_id: str, *,
     )
     m_quality = store.get_quality_score(memory_id)
     disputed: list[str] = []
-    for other, stored_sim in neighbors:
+    for other, cosine in neighbors:
         if other.id == memory_id:
             continue
         if not is_fact_bearing(other):
             continue
         if other.created_at >= m.created_at:
             continue
-        if not cosine_in_dispute_band(stored_sim):
+        if not cosine_in_dispute_band(cosine):
             continue
         o_quality = store.get_quality_score(other.id)
         if m_quality < MIN_DISPUTER_QUALITY:

@@ -1,10 +1,10 @@
 """The dense floor must not sit inside the noise band.
 
-min_similarity gates dense candidates on raw cosine. It was 0.0, on the
-reasoning that relevant content scores above zero and noise below. These static
-embeddings do not have that margin: a good match scores about 0.05, so a floor
-at 0.0 rejected genuine matches by hundredths and half of all realistic queries
-against a well-populated project returned nothing at all.
+min_similarity gates dense candidates on cosine. The history below is on the
+store's old ``1 - L2`` scale, where it was 0.0 (cosine 0.5), on the reasoning
+that relevant content scores above zero and noise below. These static
+embeddings do not have that margin: a good match scored about 0.05 there
+(cosine 0.55), so a floor at 0.0 rejected genuine matches by hundredths.
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from memor.store.sqlite_store import SqliteStore
 from memor.types import Artifact, Scope
 
 
-def test_floor_is_below_zero():
-    """A zero floor discards matches that these embeddings score just under.
+def test_floor_is_below_the_old_zero():
+    """A zero floor (old scale) discards matches these embeddings score just under.
 
     Sizing note, recorded because the first justification for this value was
     measured on hand-written queries that turned out to be unrepresentative:
@@ -31,9 +31,10 @@ def test_floor_is_below_zero():
     earlier "half of all queries" figure was an artifact of the sample, and an
     intermediate 150-query estimate of +5.7% was sampling noise around +3%.
     """
-    assert DEFAULT_MIN_SIMILARITY < 0.0
-    assert DEFAULT_MIN_SIMILARITY >= -0.1, \
-        "below -0.1 the measured precision cost stops being noise"
+    from memor.retrieve.similarity import stored_sim_to_cosine
+    assert DEFAULT_MIN_SIMILARITY < stored_sim_to_cosine(0.0)
+    assert DEFAULT_MIN_SIMILARITY >= stored_sim_to_cosine(-0.1), \
+        "below -0.1 (old scale) the measured precision cost stops being noise"
 
 
 def test_retriever_default_matches_recall_default():

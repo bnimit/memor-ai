@@ -101,6 +101,9 @@ def promote_to_global(
     vec = embedder.embed([text])[0]
 
     existing = store.search(vec, Scope(project=GLOBAL_PROJECT, kinds=["memory"]), k=1)
+    # Cosine, as in the clustering above. Before the store reported cosine this
+    # read 1 - L2, where 0.85 meant cosine 0.989, so near-copies were promoted
+    # again as separate globals.
     if existing and existing[0][1] >= 0.85:
         return None
 

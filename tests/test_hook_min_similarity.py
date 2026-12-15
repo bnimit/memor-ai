@@ -1,7 +1,8 @@
 """The hook must not gate recall more strictly than recall itself.
 
-`DEFAULT_MIN_SIMILARITY` was lowered to -0.05 because these static embeddings
-score a good match near 0.05, so a zero floor sits inside the noise band. The
+`DEFAULT_MIN_SIMILARITY` was lowered to -0.05 on the store's old 1 - L2 scale
+(cosine 0.449; it is now stated in cosine) because these static embeddings
+score a good match near 0.05 there, so a zero floor sits inside the noise band. The
 hook read its default from the environment with a hardcoded "0.0" fallback, so
 it never followed -- every hook-served recall applied a stricter gate than every
 other caller.
@@ -30,9 +31,10 @@ class TestSimilarityDefault:
     def test_unset_env_uses_the_recall_default(self):
         assert _hook_min_similarity({}) == DEFAULT_MIN_SIMILARITY
 
-    def test_the_default_is_not_zero(self):
-        """A zero floor sits inside the noise band for these embeddings."""
-        assert DEFAULT_MIN_SIMILARITY < 0.0
+    def test_the_default_is_below_the_old_zero(self):
+        """A zero floor on the old 1 - L2 scale (cosine 0.5) sits inside the
+        noise band for these embeddings."""
+        assert DEFAULT_MIN_SIMILARITY < 0.5
 
     def test_an_explicit_override_still_wins(self):
         assert _hook_min_similarity({"MEMOR_MIN_SIMILARITY": "0.3"}) == 0.3
@@ -82,7 +84,8 @@ class TestEndToEnd:
 
         permissive = recall(query, "proj", db, embedder=emb, k=8,
                             min_similarity=DEFAULT_MIN_SIMILARITY)
-        strict = recall(query, "proj", db, embedder=emb, k=8, min_similarity=0.0)
+        # 0.5 cosine is the old scale's zero floor.
+        strict = recall(query, "proj", db, embedder=emb, k=8, min_similarity=0.5)
 
         assert permissive.hits_count > 0, "sanity: the store has matching content"
         assert permissive.hits_count >= strict.hits_count, (

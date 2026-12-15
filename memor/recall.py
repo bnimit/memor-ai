@@ -4,6 +4,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from memor.retrieve.similarity import DEFAULT_MIN_COSINE
 from memor.types import Scope
 
 
@@ -78,13 +79,23 @@ def _injected_token_count_text(text: str, artifact) -> int:
     return max(1, count_tokens(text[:_TEXT_TRUNCATE_LEN]))
 
 
-#: Raw-cosine floor below which a dense candidate is treated as noise.
+#: Dense relevance floor, in true cosine (0.44875).
 #:
-#: This was 0.0, on the reasoning that relevant content scores above zero and
-#: noise below. Measured on a real store that margin does not exist: with these
-#: static embeddings a *good* match scores about 0.05, not 0.6, so a floor at
-#: 0.0 sits inside the noise band rather than beneath it and rejects genuine
-#: matches by hundredths.
+#: **Units.** Every number in the history below was measured on the store's
+#: old scale, ``1 - L2``, which the code then called "raw cosine". It was not:
+#: for unit vectors ``cos = 1 - (1 - s)^2 / 2``, so the old floor of -0.05 is
+#: cosine 0.449, 0.0 was 0.5, -0.1 is 0.395 and -0.2 is 0.28. "A good match
+#: scores about 0.05" meant cosine 0.55. The store now reports cosine and this
+#: constant is the exact conversion of the chosen -0.05, so the gate admits
+#: what it always did; see ``memor.retrieve.similarity``. Whether 0.449 is
+#: the right floor is a separate question -- an outside review found required
+#: evidence in the dense top four but just under it -- and must be answered
+#: with negative cases and a context budget, not by loosening it here.
+#:
+#: History, on the old scale. This was 0.0, on the reasoning that relevant
+#: content scores above zero and noise below. Measured on a real store that
+#: margin does not exist, so a floor at 0.0 sat inside the noise band rather
+#: than beneath it and rejected genuine matches by hundredths.
 #:
 #: Swept over ten realistic questions against a 2,403-artifact project, and
 #: eight questions the store has no history of at all (cooking, football,
@@ -113,7 +124,7 @@ def _injected_token_count_text(text: str, artifact) -> int:
 #: 45 queries rescued from returning nothing, 246 extra memories, and still
 #: nothing admitted for eight subjects the store has no history of. Real but
 #: modest; -0.1 remains where noise starts, so the floor stays here.
-DEFAULT_MIN_SIMILARITY = -0.05
+DEFAULT_MIN_SIMILARITY = DEFAULT_MIN_COSINE
 
 
 def recall(query: str, project: str, db_path: str, *,

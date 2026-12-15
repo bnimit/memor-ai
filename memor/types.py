@@ -36,9 +36,20 @@ class Scope:
     since: float | None = None
     until: float | None = None
     kinds: list[str] | None = None
+    #: Artifacts the caller must not be shown: typically ones it has already
+    #: been served this session. Applied by the store before the top k is
+    #: taken, so an excluded candidate frees its slot instead of emptying it.
+    exclude_ids: frozenset[str] | None = None
+    #: The caller's own session. Its transcript is what the agent is already
+    #: looking at, so it is never evidence; excluded before the top k as well.
+    exclude_session: str | None = None
 
     def matches(self, a: "Artifact") -> bool:
         if self.project is not None and a.project != self.project and a.project != GLOBAL_PROJECT:
+            return False
+        if self.exclude_ids and a.id in self.exclude_ids:
+            return False
+        if self.exclude_session and a.meta.get("session_id") == self.exclude_session:
             return False
         if self.since is not None and a.created_at < self.since:
             return False

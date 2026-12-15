@@ -2,7 +2,6 @@
 from memor.store.sqlite_store import SqliteStore
 from memor.embed.fake import FakeEmbedder
 from memor.types import Artifact
-from memor.retrieve.similarity import cosine_to_stored_sim
 
 
 def _make_store(tmp_path):
@@ -25,7 +24,7 @@ def test_update_writes_dispute_and_keeps_old_active(tmp_path, monkeypatch):
     ).fetchone()
     assert old["active"] == 1
 
-    band_sim = cosine_to_stored_sim(0.85)
+    band_sim = 0.85
     old_art = s._row_to_artifact(
         s.db.execute("SELECT * FROM artifacts WHERE id=?", (old["id"],)).fetchone()
     )
@@ -51,7 +50,7 @@ def test_update_writes_dispute_and_keeps_old_active(tmp_path, monkeypatch):
 
 def test_exact_dedup_still_skips_store(tmp_path, monkeypatch):
     import memor.distill.distiller as mod
-    from memor.retrieve.similarity import DISPUTE_COSINE_HI, cosine_to_stored_sim
+    from memor.retrieve.similarity import DISPUTE_COSINE_HI
 
     s, e, _ = _make_store(tmp_path)
     text = "we use argon2 for password hashing"
@@ -62,7 +61,7 @@ def test_exact_dedup_still_skips_store(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(
         s, "search",
-        lambda *a, **k: [(art, cosine_to_stored_sim(DISPUTE_COSINE_HI))],
+        lambda *a, **k: [(art, DISPUTE_COSINE_HI)],
     )
     mid2 = mod._store_memory(s, e, text + " ", "decision", "sess2", "proj", 2000.0, [])
     assert mid2 is None

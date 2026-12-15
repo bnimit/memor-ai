@@ -4,6 +4,11 @@ import math
 import time
 from memor.types import Scope, Hit, RetrievalTrace
 from memor.interfaces import Embedder, MemoryStore
+from memor.retrieve.similarity import (
+    DEFAULT_MIN_COSINE,
+    cosine_to_stored_sim,
+    stored_sim_to_cosine,
+)
 from memor.supersession import (
     drop_disputed_when_disputer_present,
     half_life_days,
@@ -22,15 +27,14 @@ KIND_WEIGHTS = {
 # Half-life in days: memories older than this get half the recency boost
 RECENCY_HALF_LIFE_DAYS = 14
 
-# Reciprocal Rank Fusion constant. Larger = flatter (rank position matters less).
-#: Raw-cosine floor for the dense channel. Kept in step with
+#: Cosine floor for the dense channel. The same object as
 #: memor.recall.DEFAULT_MIN_SIMILARITY: a Retriever built directly, as the eval
-#: harness and CLI do, must not silently use a stricter gate than recall().
-#: Measured on a real store, 0.0 rejected genuine matches by hundredths --
-#: these static embeddings score a good match near 0.05, so a zero floor sits
-#: inside the noise band. See DEFAULT_MIN_SIMILARITY for the sweep.
-MIN_SIMILARITY_FLOOR = -0.05
+#: harness and CLI do, must not silently use a different gate than recall().
+#: It is the exact conversion of the old ``1 - L2`` floor of -0.05; the sweep
+#: and the units history are in memor.recall.
+MIN_SIMILARITY_FLOOR = DEFAULT_MIN_COSINE
 
+# Reciprocal Rank Fusion constant. Larger = flatter (rank position matters less).
 RRF_K = 60
 
 #: Reserved share of k for distilled memories (`kind="memory"`).
@@ -66,6 +70,11 @@ MEMORY_LANE_SHARE = 0.25
 #: gives 8.2% at +0.029. 0.25 is chosen because it lands nearest supply parity
 #: (9.3%) while promoting candidates that beat what they replace by the wider
 #: margin -- the goal is memories that earn the slot, not the biggest number.
+#:
+#: Every figure above is on the store's old ``1 - L2`` scale, and the ratio is
+#: only meaningful there: a fraction of a score is not invariant under the
+#: change to cosine. So the admission bar is computed on that scale and
+#: converted back (see ``_lane_admit``), which admits exactly what it did.
 LANE_RELATIVE_FLOOR = 0.25
 
 #: A retrieved chunk that largely repeats the query teaches the agent nothing:
@@ -213,6 +222,17 @@ def select_with_memory_lane(ranked, k: int, *, share: float = MEMORY_LANE_SHARE)
     return merged[:k]
 
 
+def _lane_admit(dense, min_similarity: float) -> float:
+    """Cosine a memory-lane candidate needs: the larger of the dense floor and
+    LANE_RELATIVE_FLOOR of the best general hit, the ratio taken on the legacy
+    ``1 - L2`` scale it was tuned on. ``dense`` is empty only if a caller
+    skips the gate; the old code then compared against 0.0 on that scale."""
+    best = max((sim for _, sim in dense), default=None)
+    best_legacy = cosine_to_stored_sim(best) if best is not None else 0.0
+    return max(min_similarity,
+               stored_sim_to_cosine(best_legacy * LANE_RELATIVE_FLOOR))
+
+
 def _bounded_quality(scores: dict, aid: str) -> float:
     value = scores.get(aid, NEUTRAL_QUALITY)
     try:
@@ -259,13 +279,12 @@ class Retriever:
             return self._query_keys(text, qv, scope, t0, now)
         dense = self.store.search(qv, scope, self.k)
 
-        # Absolute-similarity gate: drop anti-correlated candidates BEFORE
-        # fusion/blending. Min-max normalization forces the top hit to a
-        # normalized score of 1.0 regardless of its true cosine, so a
-        # blended-score threshold cannot reject semantically-irrelevant results.
-        # Gating on raw cosine here is the real relevance filter. (Static
-        # embeddings put relevant content at >0 and noise at <0, so the default
-        # floor is 0.0.) Set min_similarity below -1.0 to disable the gate.
+        # Absolute-similarity gate: drop weak candidates BEFORE fusion and
+        # blending. Min-max normalization forces the top hit to a normalized
+        # score of 1.0 regardless of its cosine, so a blended-score threshold
+        # cannot reject semantically-irrelevant results. Gating on cosine here
+        # is the real relevance filter. Set min_similarity below -1.0 to
+        # disable the gate.
         dense = [(a, sim) for a, sim in dense if sim >= self.min_similarity]
 
         # Lexical channel: BM25 over the exact text recovers rare identifiers /
@@ -304,8 +323,7 @@ class Retriever:
             # parity by injecting near-zero-similarity memories: measured, the
             # promoted ones averaged cosine 0.035 against 0.042 for the chunks
             # they displaced, so the share improved while the results got worse.
-            best_general = max((s for _, s in dense), default=0.0)
-            admit = max(self.min_similarity, best_general * LANE_RELATIVE_FLOOR)
+            admit = _lane_admit(dense, self.min_similarity)
             seen = {x.id for x, _ in dense}
             for a, sim in lane:
                 if sim >= admit and a.id not in seen:
@@ -484,7 +502,7 @@ class Retriever:
             q = _bounded_quality(quality, mid)
             score = (self.w_sim * norm_rel + self.w_rec * recency
                      + self.w_kind * kind_boost + self.w_qual * q)
-            # "sim" debug field = raw cosine from vec channel (0.0 for lexical-only hits)
+            # "sim" debug field = cosine from the vec channel (0.0 for lexical-only hits)
             hits.append(Hit(a, score, {"sim": round(sim_by_id.get(mid, 0.0), 3),
                                        "rel": round(norm_rel, 3),
                                        "recency": round(recency, 3), "kind": a.kind,
