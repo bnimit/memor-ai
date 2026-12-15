@@ -44,6 +44,23 @@ another left off. Each fix has a test that fails on the previous code.
   still never searched alone, and an identifier found in more than 1% of the
   store is not treated as evidence.
 
+- **The agent-outcome eval no longer leaves the answer in the workspace.**
+  Runs got the fix commit's tree with only `memor/` reverted, so the grading
+  tests were present, `git diff` printed the fix in reverse and `git log -p`
+  showed it. Each run now gets the parent commit's tree with no history and
+  no task manifests, hidden tests graded in a separate tree against the
+  agent's source edits only, and a private `HOME`, so runs cannot read each
+  other's transcripts, ledger or recall sidecar. `--check` validates every
+  task with no model calls (a no-op must fail it, the fix's own change must
+  pass it), and campaigns skip a task that fails. The November pilot's 10/10
+  resolution is marked uninformative in its write-up.
+- **A recall arm for the eval**, through the production `memor-hook` against
+  a private copy of a frozen store (`--memory-db`), refused if the store holds
+  anything created after the fix. A run where the hook ran and found nothing
+  counts as an abstention; outcome is reported as wins, losses and ties
+  against `bare`, paired by task. The reviewer's starter case is task
+  `memor-1414f72`, with the path-with-spaces test reported separately.
+
 **Upgrade note**
 
 - `MEMOR_MIN_SIMILARITY` is now read as cosine. If you set it on the old

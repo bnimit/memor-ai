@@ -1,0 +1,43 @@
+{
+  "id": "memor-1414f72",
+  "commit": "1414f72",
+  "origin_subject": "Keep Codex recall and per-model pricing correct when the install is not the simple case.",
+  "provenance": "Reconstructed prompt, from an outside review (2026-12-15). Counts as a real handoff only if a pre-task transcript independently supports it. Earlier commit 0e102a2 records how spaces in a project path silently split a project: a candidate clue, also discoverable in repository history.",
+  "src_files": [
+    "memor/proxy/scope.py"
+  ],
+  "test_files": [
+    "tests/test_proxy_responses.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_proxy_responses.py::test_environment_context_beats_an_example_path_and_keeps_spaces",
+    "tests/test_proxy_responses.py::test_responses_call_arguments_scope_the_project_when_cwd_does_not"
+  ],
+  "pass_to_pass": [
+    "tests/test_proxy_responses.py::test_all_payloads_cover_every_string_output",
+    "tests/test_proxy_responses.py::test_apply_payload_text_rewrites_the_output_in_place",
+    "tests/test_proxy_responses.py::test_bare_string_input_has_no_payloads",
+    "tests/test_proxy_responses.py::test_chat_completions_rows_record_the_model_too",
+    "tests/test_proxy_responses.py::test_codex_default_upstream_resolves_for_responses",
+    "tests/test_proxy_responses.py::test_codex_environment_context_scopes_the_project",
+    "tests/test_proxy_responses.py::test_custom_tool_outputs_are_found_and_list_outputs_left_alone",
+    "tests/test_proxy_responses.py::test_latest_payloads_are_the_trailing_outputs",
+    "tests/test_proxy_responses.py::test_messages_bodies_still_read_only_the_opening_turn",
+    "tests/test_proxy_responses.py::test_recall_extends_a_bare_string_input",
+    "tests/test_proxy_responses.py::test_recall_extends_a_trailing_user_message",
+    "tests/test_proxy_responses.py::test_recall_leaves_a_mid_loop_request_alone",
+    "tests/test_proxy_responses.py::test_responses_endpoint_compresses_forwards_and_records",
+    "tests/test_proxy_responses.py::test_responses_endpoint_streams_and_completes_usage",
+    "tests/test_proxy_responses.py::test_responses_url_is_derived_from_the_chat_completions_upstream",
+    "tests/test_proxy_responses.py::test_retrieve_tool_is_not_declared_on_responses_requests",
+    "tests/test_proxy_responses.py::test_stream_usage_comes_from_response_completed",
+    "tests/test_proxy_responses.py::test_usage_splits_cached_tokens_out_of_input_tokens"
+  ],
+  "excluded_tests": {
+    "tests/test_proxy_responses.py::test_responses_without_a_header_uses_codex_when_other_openai_agents_exist": "fixed by the same commit, but a separate routing bug the prompt does not ask about"
+  },
+  "report_separately": [
+    "tests/test_proxy_responses.py::test_environment_context_beats_an_example_path_and_keeps_spaces"
+  ],
+  "symptom": "Codex sometimes opens this repo and gets no project memories even though the store has them. Fix project detection for Responses requests."
+}

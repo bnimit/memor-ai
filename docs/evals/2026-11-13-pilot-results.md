@@ -10,6 +10,30 @@ does the harness measure what it claims to, and is the effect big enough to see.
 The answer to the first is yes. The answer to the second is no — and the reason
 why is the useful part.
 
+## Correction, 2026-12-15: the answer was within reach
+
+Read the resolution figures below as uninformative. The workspace each run got
+was the fix commit's tree with only `memor/` put back to the parent, so:
+
+- the grading tests were in `tests/`, and the prompt told the agent to run
+  them. In four of the five tasks every FAIL_TO_PASS test was added by the fix
+  commit itself;
+- `git diff` -- on the allowed tool list -- printed the fix in reverse. For
+  `memor-68a033c` its first lines are the fix's own explanatory comment;
+- `git log -p` showed the fix commit, and every file outside `memor/` was its
+  post-fix version.
+
+Nothing records whether an agent used any of this, which is the point: 10/10
+in both arms cannot be told apart from both arms reading the answer. The cost
+analysis is unaffected in kind -- the hook still removed 0.13% of input -- but
+was measured on a task where the agent may not have had to search.
+
+The harness now builds each workspace from the parent commit with no history,
+hides the grading tests, grades only source edits in a separate tree, and
+gives every run its own `HOME`. `python -m memor.eval.agent_outcome --check`
+proves each task without a model: a no-op agent must fail it and the fix's own
+source change must pass it. See `memor/eval/sandbox.py`.
+
 ## What was run
 
 Tasks are five of this repository's own fix commits, mined by
