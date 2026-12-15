@@ -202,12 +202,15 @@ def hidden_test_outcomes(task: dict, patch: bytes, dest: Path) -> dict[str, str]
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     # The tree under test must be the one imported, never an installed copy.
     env["PYTHONPATH"] = str(dest) + os.pathsep + env.get("PYTHONPATH", "")
-    subprocess.run([sys.executable, "-m", "pytest", *map(str, task["test_files"]),
-                    "-q", "-o", "addopts=", "-p", "no:warnings", "-p", "no:cacheprovider",
-                    "--tb=no", "-rN", "--json-report", f"--json-report-file={report}"],
-                   cwd=dest, capture_output=True, text=True, env=env, timeout=1800)
+    r = subprocess.run([sys.executable, "-m", "pytest", *map(str, task["test_files"]),
+                        "-q", "-o", "addopts=", "-p", "no:warnings", "-p", "no:cacheprovider",
+                        "--tb=no", "-rN", "--json-report", f"--json-report-file={report}"],
+                       cwd=dest, capture_output=True, text=True, env=env, timeout=1800)
     if not report.exists():
-        return {"__error__": "pytest produced no report"}
+        if "--json-report" in r.stderr:
+            return {"__error__": "pytest-json-report is not installed "
+                                 "(pip install -e '.[dev]')"}
+        return {"__error__": "pytest produced no report: " + r.stderr.strip()[-200:]}
     return {t["nodeid"]: t["outcome"]
             for t in json.loads(report.read_text()).get("tests", [])}
 

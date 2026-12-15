@@ -35,6 +35,10 @@ another left off. Each fix has a test that fails on the previous code.
   minutes, and the memories the new pass overturned are retired, reversibly
   and with their source links kept. Existing sessions adopt their current
   state on upgrade without being re-distilled.
+- **Code compression broke on tree-sitter-language-pack 2.** Version 2 dropped
+  `get_parser` and fetches grammars over the network on first use, so the
+  `code` extra is now capped below 2. The eval grader's `pytest-json-report`
+  plugin is now a declared dev dependency instead of an undeclared assumption.
 
 **Added**
 
