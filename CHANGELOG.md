@@ -42,6 +42,18 @@ another left off. Each fix has a test that fails on the previous code.
 
 **Added**
 
+- **The recall holdout now measures quality, not only cost.** `recall-worth`
+  compares how often the user's next prompt pushes back on the work after an
+  episode with recall and after one without, read by the same correction
+  detector the feedback loop uses. Cost says whether recall saved effort; this
+  says whether it saved re-explaining what was already settled, the failure
+  memory exists to prevent. Assignment was random, so the detector's misreads
+  fall on both arms alike. The verdict is sized to detect recall halving the
+  correction rate, and an unresolved result says how many episodes per arm
+  would settle it. A session's last prompt has no next prompt and is left out
+  rather than counted as uncorrected, and an interrupt marker does not stand in
+  for the user's reply.
+
 - **Exact identifiers are looked up even when nothing scores as similar.**
   With the dense channel empty, a rare `snake_case` name, path, commit hash,
   error code or flag in the question is searched as a phrase. Plain words are

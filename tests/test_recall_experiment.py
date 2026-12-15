@@ -438,3 +438,99 @@ def test_report_says_whether_the_holdout_is_on():
     on = "\n".join(format_holdout(measure_holdout([_ep(1)])))
     assert "holdout: on, 10% of matched prompts withheld (from ~/.memor/config.json)" in on
     assert "no episodes recorded yet" in on
+
+
+# --- corrections: the quality half of the holdout -----------------------------
+
+def _transcript(tmp_path, prompts):
+    lines = []
+    for i, prompt in enumerate(prompts):
+        lines.append({"type": "user", "timestamp": f"2026-10-11T10:{i:02d}:00Z",
+                      "message": {"role": "user", "content": prompt}})
+        lines.append({"type": "assistant", "message": {
+            "usage": {"input_tokens": 100, "output_tokens": 10}, "content": []}})
+    path = tmp_path / "sess-c.jsonl"
+    path.write_text("\n".join(json.dumps(x) for x in lines))
+    return parse_episodes(path)
+
+
+def test_an_episode_is_judged_by_the_users_next_prompt(tmp_path):
+    episodes = _transcript(tmp_path, [
+        "add a retry to the uploader",
+        "didn't we decide to use exponential backoff for this?",
+        "looks good, now update the docs",
+    ])
+    assert [e.followed_by_correction for e in episodes] == [True, False, None]
+
+
+def test_an_interrupt_does_not_judge_the_episode_it_cut_short(tmp_path):
+    """The marker is the harness speaking. The episode it interrupted is judged
+    by what the user typed next, and the marker's own episode by nothing."""
+    episodes = _transcript(tmp_path, [
+        "add a retry to the uploader",
+        "[Request interrupted by user]",
+        "I thought we agreed on exponential backoff",
+        "thanks",
+    ])
+    assert [e.followed_by_correction for e in episodes] == [True, None, False, None]
+
+
+def _judged(arm, n, corrected):
+    out = []
+    for i in range(n):
+        e = _ep(i, f"p{i}", inp=1000)
+        e.recall_arm = arm
+        e.followed_by_correction = i < corrected
+        out.append(e)
+    return out
+
+
+def test_corrections_reported_alongside_cost():
+    m = measure_holdout(_judged("recall", 200, 10) + _judged("withheld", 200, 40))
+    c = m["corrections"]
+    assert (c["rate_recall_pct"], c["rate_withheld_pct"]) == (5.0, 20.0)
+    assert c["delta_pts"] == 15.0
+    assert c["verdict"] == "fewer_corrections"
+    text = "\n".join(format_holdout(m))
+    assert "corrected afterwards:    recall=5.0% (10/200)  withheld=20.0% (40/200)" in text
+    assert "CORRECTIONS: you correct the agent less often with recall" in text
+
+
+def test_more_corrections_with_recall_is_reported_as_harm():
+    m = measure_holdout(_judged("recall", 200, 40) + _judged("withheld", 200, 10))
+    assert m["corrections"]["verdict"] == "more_corrections"
+
+
+def test_no_effect_only_when_halving_was_detectable():
+    m = measure_holdout(_judged("recall", 600, 120) + _judged("withheld", 600, 120))
+    c = m["corrections"]
+    assert c["verdict"] == "no_effect" and c["mde_pts"] <= c["target_pts"]
+
+
+def test_unresolved_when_too_few_to_see_a_halving():
+    m = measure_holdout(_judged("recall", 40, 3) + _judged("withheld", 40, 4))
+    c = m["corrections"]
+    assert c["verdict"] == "unresolved"
+    assert c["n_needed_per_arm"] > 40
+    assert "would resolve recall halving corrections" in "\n".join(format_holdout(m))
+
+
+def test_corrections_need_the_same_minimum_per_arm():
+    m = measure_holdout(_judged("recall", 10, 1) + _judged("withheld", 10, 5))
+    assert m["corrections"]["verdict"] == "insufficient_data"
+    assert "delta_pts" not in m["corrections"]
+
+
+def test_no_corrections_in_either_arm():
+    m = measure_holdout(_judged("recall", 40, 0) + _judged("withheld", 40, 0))
+    assert m["corrections"]["verdict"] == "no_corrections"
+
+
+def test_a_sessions_last_prompt_is_not_counted_as_uncorrected():
+    """Nothing follows a session's last prompt, so it says nothing either way.
+    Counting it as clean would dilute both rates toward zero."""
+    treat = _judged("recall", 40, 4)
+    for e in treat[:10]:
+        e.followed_by_correction = None
+    c = measure_holdout(treat + _judged("withheld", 40, 4))["corrections"]
+    assert c["n_recall"] == 30 and c["corrected_recall"] == 0
