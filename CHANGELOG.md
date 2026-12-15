@@ -60,6 +60,15 @@ another left off. Each fix has a test that fails on the previous code.
   counts as an abstention; outcome is reported as wins, losses and ties
   against `bare`, paired by task. The reviewer's starter case is task
   `memor-1414f72`, with the path-with-spaces test reported separately.
+- **An evidence arm for the eval**: hand-selected evidence from before the
+  fix, delivered through the same hook event, prompt-tier budget, token
+  accounting and rendering as recall (`memor.recall.apply_budget` and
+  `render_context`, now shared), so it differs from the recall arm only in
+  what was selected. Evidence created after the fix, naming a grading test or
+  containing a line of the fix is refused. Each run records the ids that
+  actually reached the agent, for recall too, and the summary pairs recall
+  against evidence. Tasks with no evidence skip the arm. The starter case
+  carries one item: commit 0e102a2's paragraph on project paths with spaces.
 
 **Upgrade note**
 

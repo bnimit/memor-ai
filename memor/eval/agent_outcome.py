@@ -16,6 +16,10 @@ in exactly one thing, the settings file the run is given:
 * ``memor``: the PostToolUse compression hook.
 * ``recall``: the UserPromptSubmit recall hook, the production path, reading a
   private copy of a frozen memory store (``--memory-db``).
+* ``evidence``: hand-selected evidence from before the fix, delivered through
+  the same hook event, budget and rendering as recall
+  (``memor/eval/evidence.py``). Run only for tasks that list evidence; with
+  none it would duplicate ``bare``.
 
 ``--setting-sources ''`` and the private ``HOME`` detach every run from the
 developer's own ``~/.claude`` and ``~/.memor``, so nothing else leaks in and
@@ -64,7 +68,7 @@ WORK = Path(os.environ.get("MEMOR_EVAL_WORK", "/tmp/memor-eval"))
 HOOK_BIN = "memor-posttool-compress"
 RECALL_HOOK_BIN = "memor-hook"
 
-ARMS = ("bare", "memor", "recall")
+ARMS = ("bare", "memor", "recall", "evidence")
 
 #: Appended to every task's symptom. It says how the work is judged without
 #: saying which tests judge it: the agent sees the pre-task tree only.
@@ -129,6 +133,16 @@ def arm_settings(arm: str, path: Path) -> Path:
             "matcher": "",
             "hooks": [{"type": "command", "command": hook, "timeout": 5000}],
         }]}}
+    elif arm == "evidence":
+        # Same event and timeout as the recall arm; only the selection differs.
+        # -P: hooks run in the workspace, and ``-m`` would otherwise import
+        # memor from the code under test rather than this checkout.
+        settings = {"hooks": {"UserPromptSubmit": [{
+            "matcher": "",
+            "hooks": [{"type": "command",
+                       "command": f"{sys.executable} -P -m memor.eval.evidence",
+                       "timeout": 5000}],
+        }]}}
     elif arm != "bare":
         raise SystemExit(f"unknown arm {arm!r}; expected one of {ARMS}")
     path.write_text(json.dumps(settings, indent=2))
@@ -165,6 +179,12 @@ class RunResult:
     #: never reached memor and is a setup failure.
     recall_calls: int = 0
     recall_hits: int = 0
+    #: What actually reached the agent, after budget and formatting: artifact
+    #: ids for recall, evidence ids for the evidence arm. A served id is not a
+    #: used one, but an id that was never served cannot have helped.
+    delivered_ids: list = field(default_factory=list)
+    evidence_calls: int = 0
+    evidence_tokens: int = 0
     #: Paths the agent changed outside the source roots: recorded, not graded.
     outside_edits: list = field(default_factory=list)
     #: Tests the task asks to see on their own: nodeid -> outcome.
@@ -199,27 +219,34 @@ def ledger_rows_for(session_id: str, home: Path) -> tuple[int, int, int]:
         return (0, 0, 0)
 
 
-def recall_rows_for(home: Path) -> tuple[int, int]:
-    """(calls, calls that injected something) in the run's private store.
+def recall_rows_for(home: Path, after_id: int = 0) -> tuple[int, int, list[str], int]:
+    """(calls, calls that injected something, ids delivered, last log id) in
+    the run's private store, counting only rows after ``after_id``.
 
-    Counted over the whole log, then differenced against the same count taken
-    before the run: the session id the hook records is not guaranteed to be
-    the CLI's, and a frozen store may carry its source's history.
+    By row id rather than session id: the session id the hook records is not
+    guaranteed to be the CLI's, and a frozen store may carry its source's
+    history, which the baseline taken before the run excludes.
     """
     import sqlite3
 
     db = home / ".memor" / "memor.db"
     if not db.exists():
-        return (0, 0)
+        return (0, 0, [], after_id)
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        calls, hits = con.execute(
-            "SELECT COUNT(*), COALESCE(SUM(hits_count > 0), 0) FROM recall_log"
-        ).fetchone()
+        calls, hits, last = con.execute(
+            "SELECT COUNT(*), COALESCE(SUM(hits_count > 0), 0), MAX(id) "
+            "FROM recall_log WHERE id > ?", (after_id,)).fetchone()
+        try:
+            ids = [r[0] for r in con.execute(
+                "SELECT artifact_id FROM recall_outcomes WHERE recall_id > ? "
+                "ORDER BY recall_id, rowid", (after_id,))]
+        except sqlite3.Error:
+            ids = []
         con.close()
-        return (int(calls), int(hits))
+        return (int(calls), int(hits), ids, int(last or after_id))
     except sqlite3.Error:
-        return (0, 0)
+        return (0, 0, [], after_id)
 
 
 def snapshot_problems(task: dict, db: Path) -> list[str]:
@@ -263,8 +290,15 @@ def run_one(task: dict, arm: str, rep: int, *, model: str,
     try:
         base = sandbox.build_workspace(task, work)
         sandbox.prepare_home(home, memory_db)
-        recall_before = recall_rows_for(home)
-    except (RuntimeError, OSError) as exc:
+        recall_before = recall_rows_for(home)[3]
+        env = sandbox.run_env(home)
+        if arm == "evidence":
+            from memor.eval import evidence
+            items = evidence.load_items(task, memory_db)
+            ev_file = run_dir / "evidence.json"  # beside the workspace, not in it
+            evidence.write_run_file(items, ev_file)
+            env[evidence.ENV_FILE] = str(ev_file)
+    except (RuntimeError, OSError, ValueError) as exc:
         out.error = f"sandbox: {exc}"
         return out
 
@@ -282,7 +316,7 @@ def run_one(task: dict, arm: str, rep: int, *, model: str,
     started = time.monotonic()
     try:
         proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True,
-                              timeout=timeout, env=sandbox.run_env(home))
+                              timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         out.error = f"agent exceeded {timeout}s"
         return out
@@ -311,9 +345,10 @@ def run_one(task: dict, arm: str, rep: int, *, model: str,
         out.error = f"grade: {g.error}"
     out.hook_firings, out.hook_tokens_before, out.hook_tokens_after = (
         ledger_rows_for(out.session_id or "", home))
-    calls, hits = recall_rows_for(home)
-    out.recall_calls = calls - recall_before[0]
-    out.recall_hits = hits - recall_before[1]
+    out.recall_calls, out.recall_hits, recall_ids, _ = recall_rows_for(home, recall_before)
+    from memor.eval import evidence
+    out.evidence_calls, evidence_ids, out.evidence_tokens = evidence.delivered(home)
+    out.delivered_ids = recall_ids + evidence_ids
     return out
 
 
@@ -339,6 +374,10 @@ def _arm_problem(r: RunResult) -> str | None:
         return f"compression hook fired {r.hook_firings}x outside its arm"
     if r.arm != "recall" and r.recall_calls:
         return f"recall ran {r.recall_calls}x outside its arm"
+    if r.arm == "evidence" and r.evidence_calls == 0:
+        return "evidence hook never ran"
+    if r.arm != "evidence" and r.evidence_calls:
+        return f"evidence hook ran {r.evidence_calls}x outside its arm"
     return None
 
 
@@ -393,6 +432,8 @@ def summarize(results: list[RunResult]) -> dict:
             "recall_abstentions": sum(1 for r in runs
                                       if r.recall_calls and not r.recall_hits),
             "runs_with_outside_edits": sum(1 for r in runs if r.outside_edits),
+            "runs_delivering_nothing": sum(1 for r in runs if r.arm in ("recall", "evidence")
+                                           and not r.delivered_ids),
         }
     tasks = sorted({r.task for r in results})
     # Paired on the task: the same task in every arm, so a task that is simply
@@ -417,25 +458,28 @@ def summarize(results: list[RunResult]) -> dict:
     # Outcome, paired by task with repetitions averaged within it: wins,
     # losses and ties against bare. Raw counts, not a rate -- at these sample
     # sizes a percentage invites more precision than the data has.
-    outcome = {}
-    for arm in arms:
-        if arm == "bare":
-            continue
+    def _paired(arm_a: str, arm_b: str) -> dict:
+        """Wins/losses/ties of arm_b over arm_a, per task, reps averaged."""
         w = l = t = 0
         for task in tasks:
-            base = _mean([r.resolved for r in results if r.task == task
-                          and r.arm == "bare" and _counts_as_data(r)])
-            treat = _mean([r.resolved for r in results if r.task == task
-                           and r.arm == arm and _counts_as_data(r)])
-            if base is None or treat is None:
+            a = _mean([r.resolved for r in results if r.task == task
+                       and r.arm == arm_a and _counts_as_data(r)])
+            b = _mean([r.resolved for r in results if r.task == task
+                       and r.arm == arm_b and _counts_as_data(r)])
+            if a is None or b is None:
                 continue
-            if treat > base:
+            if b > a:
                 w += 1
-            elif treat < base:
+            elif b < a:
                 l += 1
             else:
                 t += 1
-        outcome[arm] = {"wins": w, "losses": l, "ties": t}
+        return {"wins": w, "losses": l, "ties": t}
+
+    outcome = {arm: _paired("bare", arm) for arm in arms if arm != "bare"}
+    # The diagnostic pair: does the shipped path deliver what a person would?
+    if "recall" in arms and "evidence" in arms:
+        outcome["recall_vs_evidence"] = _paired("evidence", "recall")
     return {"by_arm": by_arm, "paired_cost": paired,
             "paired_outcome_vs_bare": outcome,
             "arm_problems": check_arms(results)}
@@ -498,6 +542,22 @@ def main(argv: list[str]) -> int:
             for prob in snapshot_problems(task, args.memory_db):
                 print(f"{task['id']}: memory snapshot: {prob}", file=sys.stderr)
                 return 2
+    if "evidence" in args.arms:
+        from memor.eval import evidence
+        for task in tasks:
+            if not task.get("evidence"):
+                continue
+            try:
+                items = evidence.load_items(task, args.memory_db)
+            except ValueError as exc:
+                print(f"{task['id']}: evidence: {exc}", file=sys.stderr)
+                return 2
+            cutoff = float(sandbox._git(["log", "-1", "--format=%at", task["commit"]]
+                                        ).stdout.decode().strip())
+            for prob in evidence.problems(task, items, cutoff,
+                                          sandbox.oracle_patch(task)):
+                print(f"{task['id']}: evidence: {prob}", file=sys.stderr)
+                return 2
     if not args.skip_check:
         print("checking task sandboxes (no model calls)")
         tasks, problems = run_checks(tasks)
@@ -514,11 +574,18 @@ def main(argv: list[str]) -> int:
     out_path = Path(args.out) if args.out else WORK / f"results-{int(time.time())}.jsonl"
     results: list[RunResult] = []
 
-    total = len(tasks) * len(args.arms) * args.reps
+    def arms_for(task: dict) -> list[str]:
+        # Without evidence the evidence arm is the bare arm again: skip it.
+        return [a for a in args.arms if a != "evidence" or task.get("evidence")]
+
+    skipped = [t["id"] for t in tasks if "evidence" in args.arms and not t.get("evidence")]
+    if skipped:
+        print(f"evidence arm skipped (no evidence listed): {', '.join(skipped)}")
+    total = sum(len(arms_for(t)) for t in tasks) * args.reps
     done = 0
     for rep in range(1, args.reps + 1):
         for task in tasks:
-            for arm in args.arms:
+            for arm in arms_for(task):
                 done += 1
                 print(f"[{done}/{total}] {task['id']} {arm} rep{rep} ... ",
                       end="", flush=True)
@@ -533,7 +600,8 @@ def main(argv: list[str]) -> int:
                 else:
                     print(f"{'resolved' if result.resolved else 'unresolved'} "
                           f"${result.cost_usd:.3f} {result.num_turns}t "
-                          f"hook={result.hook_firings} recall={result.recall_calls}")
+                          f"hook={result.hook_firings} recall={result.recall_calls} "
+                          f"delivered={len(result.delivered_ids)}")
 
     summary = summarize(results)
     print("\n" + json.dumps(summary, indent=2))

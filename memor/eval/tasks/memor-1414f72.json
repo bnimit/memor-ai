@@ -39,5 +39,15 @@
   "report_separately": [
     "tests/test_proxy_responses.py::test_environment_context_beats_an_example_path_and_keeps_spaces"
   ],
-  "symptom": "Codex sometimes opens this repo and gets no project memories even though the store has them. Fix project detection for Responses requests."
+  "symptom": "Codex sometimes opens this repo and gets no project memories even though the store has them. Fix project detection for Responses requests.",
+  "evidence": [
+    {
+      "id": "evidence:0e102a2:spaces",
+      "kind": "memory",
+      "mem_type": "lesson",
+      "created_at": 1786428711,
+      "origin": "commit 0e102a2 (2026-08-11), message paragraph on project directories containing a space",
+      "text": "Project directories containing a space were filed under the wrong name. Claude encodes separators as dashes, so \"Gesture App\" and \"Gesture-App\" produce the same directory name. decode_claude_dir resolves that by walking the filesystem, but only ever rejoined tokens with a dash, so the path decoded to .../Gesture/App and every transcript landed under a project called \"App\". Dash is still tried before space so seo-team cannot be shadowed by a \"seo team\" directory."
+    }
+  ]
 }

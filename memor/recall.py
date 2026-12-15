@@ -127,6 +127,56 @@ def _injected_token_count_text(text: str, artifact) -> int:
 DEFAULT_MIN_SIMILARITY = DEFAULT_MIN_COSINE
 
 
+def apply_budget(hits: list, max_tokens: int, inject_mode: str = "value") -> list:
+    """Keep hits in order until the next would exceed ``max_tokens``.
+
+    The first hit is always kept, however large: an answer truncated by the
+    renderer beats none. ``max_tokens <= 0`` means no budget.
+    """
+    if max_tokens <= 0:
+        return list(hits)
+    kept, running = [], 0
+    for h in hits:
+        cost = _injected_token_count_text(_injected_text(h.artifact, inject_mode), h.artifact)
+        if running + cost > max_tokens and kept:
+            break
+        kept.append(h)
+        running += cost
+    return kept
+
+
+def render_context(hits: list, project: str, status: str,
+                   inject_mode: str = "value") -> tuple[str, int, float, str]:
+    """The context block an agent is given: ``(text, tokens, top_score, status
+    message)``. Shared with anything that must deliver evidence exactly as
+    recall does, such as the eval's hand-selected evidence arm."""
+    top_score = hits[0].score if hits else 0.0
+    tokens = sum(_injected_token_count_text(_injected_text(h.artifact, inject_mode), h.artifact)
+                 for h in hits)
+    msg = _status_message(status, project, len(hits), tokens, top_score)
+    lines = []
+    if hits:
+        lines.append(f"## Recalled Memories (project: {project})")
+        lines.append("")
+        for i, h in enumerate(hits, 1):
+            a = h.artifact
+            kind_tag = a.meta.get("mem_type", a.kind)
+            raw_text = _injected_text(a, inject_mode)
+            text = raw_text if len(raw_text) <= _TEXT_TRUNCATE_LEN else raw_text[:_TEXT_TRUNCATE_LEN] + "..."
+            source_parts = []
+            sid = a.meta.get("session_id")
+            if sid:
+                source_parts.append(f"session {sid[:8]}")
+            source_parts.append(_format_timestamp(a.created_at))
+            source = ", ".join(source_parts)
+            lines.append(f"### {i}. [{kind_tag}] {text}")
+            lines.append(f"Source: {source} | score: {h.score:.3f}")
+            lines.append("")
+    lines.append("---")
+    lines.append(msg)
+    return "\n".join(lines), tokens, top_score, msg
+
+
 def recall(query: str, project: str, db_path: str, *,
            embedder=None, k: int = 8, threshold: float = 0.3,
            max_tokens: int = DEFAULT_MAX_TOKENS,
@@ -176,48 +226,9 @@ def recall(query: str, project: str, db_path: str, *,
     # exist, and cap hit count. Default profile is a no-op pass-through.
     from memor.recall_policy import apply_recall_policy
     hits, _policy_meta = apply_recall_policy(hits, threshold=threshold)
-    if max_tokens > 0:
-        budget_hits = []
-        running = 0
-        for h in hits:
-            cost = _injected_token_count_text(_injected_text(h.artifact, _inject_mode), h.artifact)
-            if running + cost > max_tokens and budget_hits:
-                break
-            budget_hits.append(h)
-            running += cost
-        hits = budget_hits
-    top_score = hits[0].score if hits else 0.0
-    tokens = sum(_injected_token_count_text(_injected_text(h.artifact, _inject_mode), h.artifact) for h in hits)
-
-    if not hits:
-        status = "no_hits"
-    else:
-        status = _detect_status(store, project, len(hits))
-
-    msg = _status_message(status, project, len(hits), tokens, top_score)
-
-    lines = []
-    if hits:
-        lines.append(f"## Recalled Memories (project: {project})")
-        lines.append("")
-        for i, h in enumerate(hits, 1):
-            a = h.artifact
-            kind_tag = a.meta.get("mem_type", a.kind)
-            raw_text = _injected_text(a, _inject_mode)
-            text = raw_text if len(raw_text) <= _TEXT_TRUNCATE_LEN else raw_text[:_TEXT_TRUNCATE_LEN] + "..."
-            source_parts = []
-            sid = a.meta.get("session_id")
-            if sid:
-                source_parts.append(f"session {sid[:8]}")
-            source_parts.append(_format_timestamp(a.created_at))
-            source = ", ".join(source_parts)
-            lines.append(f"### {i}. [{kind_tag}] {text}")
-            lines.append(f"Source: {source} | score: {h.score:.3f}")
-            lines.append("")
-
-    lines.append("---")
-    lines.append(msg)
-    formatted = "\n".join(lines)
+    hits = apply_budget(hits, max_tokens, _inject_mode)
+    status = _detect_status(store, project, len(hits)) if hits else "no_hits"
+    formatted, tokens, top_score, msg = render_context(hits, project, status, _inject_mode)
 
     ms = (time.perf_counter() - t0) * 1000
     return RecallResult(
