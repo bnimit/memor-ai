@@ -73,6 +73,11 @@ _ACTUALLY_CORRECTION = re.compile(
 _NOT_USER_SIGNAL = re.compile(r"^\s*\[request interrupted", re.I)
 
 
+def is_interrupt_marker(text: str) -> bool:
+    """True for the harness's "[Request interrupted ...]" text in a user turn."""
+    return bool(text) and bool(_NOT_USER_SIGNAL.match(text.lower()))
+
+
 def looks_like_correction(text: str) -> bool:
     """True when a user turn pushes back on something the agent said.
 

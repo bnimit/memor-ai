@@ -192,6 +192,15 @@ whole-product ledger, marked as extrapolated. Withheld recalls are kept out of
 describe memories that reached a model. Episode cost varies far more than
 payload size, so expect this to take weeks of use, not days.
 
+Cost cannot say whether the work was right, so the same section also compares
+how often your next prompt pushed back ("didn't we decide…", "I thought we…")
+after an episode with recall and after one without. That is the failure memory
+exists to prevent: re-explaining what was already settled. A correction is
+what memor's detector reads in your next prompt, and since the arms were
+assigned at random its misreads fall on both alike. The verdict is sized to
+detect recall halving the correction rate. Corrections are rare, so this needs
+more episodes than cost does, and the report says how many.
+
 **Cross-tool recall is now graded.** Until 2026-08-23 the feedback loop ran for
 Claude only, so every cross-tool recall was served and never judged. The one
 capability memor exists for was the one it could not measure. All four agents

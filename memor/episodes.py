@@ -74,6 +74,10 @@ class Episode:
     #: in it. Unlike ``had_recall`` this was assigned at random among prompts
     #: recall matched, so the two arms differ only in whether memories arrived.
     recall_arm: str | None = None
+    #: Whether the user's next prompt in this session pushed back on the work,
+    #: as ``feedback.looks_like_correction`` reads it. None for a session's last
+    #: prompt, which has nothing after it to read.
+    followed_by_correction: bool | None = None
 
     @property
     def context_tokens(self) -> int:
@@ -194,10 +198,14 @@ def attach_logged_recalls(episodes: list[Episode],
 
 def parse_episodes(path: Path, *, project: str = "", session_id: str = "") -> list[Episode]:
     """Split one transcript into episodes."""
+    from memor.feedback import is_interrupt_marker, looks_like_correction
+
     episodes: list[Episode] = []
     current: Episode | None = None
     sid = session_id or path.stem
     convo_key = ""
+    # The latest episode, waiting for the user's next words to judge it.
+    pending: Episode | None = None
 
     for line in path.read_text(errors="replace").splitlines():
         line = line.strip()
@@ -210,6 +218,11 @@ def parse_episodes(path: Path, *, project: str = "", session_id: str = "") -> li
 
         if is_user_prompt(rec):
             text = _prompt_text(rec)
+            # An interrupt marker is harness text, not the user's reply: the
+            # episode it cut short is judged by whatever the user says next.
+            interrupt = is_interrupt_marker(text)
+            if pending is not None and not interrupt:
+                pending.followed_by_correction = looks_like_correction(text)
             if not convo_key:
                 from memor.conversation import conversation_key
                 convo_key = conversation_key(text)
@@ -222,6 +235,8 @@ def parse_episodes(path: Path, *, project: str = "", session_id: str = "") -> li
                 prompt_preview=text[:400],
             )
             episodes.append(current)
+            if not interrupt:
+                pending = current
             continue
 
         if current is None:
@@ -446,6 +461,7 @@ def measure_holdout(episodes: list[Episode]) -> dict:
     if not treat and not ctrl:
         out["verdict"] = "not_running"
         return out
+    out["corrections"] = measure_corrections(treat, ctrl)
 
     def mean(xs, key):
         return sum(key(e) for e in xs) / len(xs) if xs else 0.0
@@ -487,6 +503,95 @@ def measure_holdout(episodes: list[Episode]) -> dict:
     else:
         out["verdict"] = "unresolved"
     return out
+
+
+def measure_corrections(treat: list[Episode], ctrl: list[Episode]) -> dict:
+    """How often the user pushed back after an episode, by holdout arm.
+
+    Cost says whether recall saved effort; it cannot say whether the work was
+    right. Having to tell the agent again what was already settled is the
+    failure memory exists to prevent, and it shows as a correction in the
+    user's next prompt. The detector misreads some turns, but assignment was
+    random, so its misreads fall on both arms alike and the difference between
+    them is still recall's effect.
+
+    Rates are judged against a target of recall halving the withheld rate:
+    ``no_effect`` means the experiment could have seen that and did not.
+    Verdicts: ``insufficient_data`` | ``no_corrections`` | ``unresolved`` |
+    ``no_effect`` | ``fewer_corrections`` | ``more_corrections``.
+    """
+    judged_t = [e for e in treat if e.followed_by_correction is not None]
+    judged_c = [e for e in ctrl if e.followed_by_correction is not None]
+    hits_t = sum(e.followed_by_correction for e in judged_t)
+    hits_c = sum(e.followed_by_correction for e in judged_c)
+    out: dict = {
+        "n_recall": len(judged_t), "n_withheld": len(judged_c),
+        "corrected_recall": hits_t, "corrected_withheld": hits_c,
+    }
+    if judged_t:
+        out["rate_recall_pct"] = round(100.0 * hits_t / len(judged_t), 1)
+    if judged_c:
+        out["rate_withheld_pct"] = round(100.0 * hits_c / len(judged_c), 1)
+    if len(judged_t) < HOLDOUT_MIN_PER_ARM or len(judged_c) < HOLDOUT_MIN_PER_ARM:
+        out["verdict"] = "insufficient_data"
+        return out
+
+    n_t, n_c = len(judged_t), len(judged_c)
+    p_t, p_c = hits_t / n_t, hits_c / n_c
+    pooled = (hits_t + hits_c) / (n_t + n_c)
+    if pooled == 0:
+        out["verdict"] = "no_corrections"
+        return out
+    # Same 80%-power, alpha-0.05 rule as ``_mde_pct``, for two proportions.
+    floor = 2.8 * math.sqrt(pooled * (1 - pooled) * (1 / n_t + 1 / n_c))
+    delta = p_c - p_t
+    out["delta_pts"] = round(100.0 * delta, 1)
+    out["mde_pts"] = round(100.0 * floor, 1)
+    target = p_c / 2
+    if target > 0:
+        out["target_pts"] = round(100.0 * target, 1)
+        out["n_needed_per_arm"] = math.ceil(
+            2.8 ** 2 * 2 * pooled * (1 - pooled) / target ** 2)
+    if abs(delta) > floor:
+        out["verdict"] = "fewer_corrections" if delta > 0 else "more_corrections"
+    elif target > 0 and floor <= target:
+        out["verdict"] = "no_effect"
+    else:
+        out["verdict"] = "unresolved"
+    return out
+
+
+CORRECTION_VERDICT_TEXT = {
+    "insufficient_data": "collecting: too few episodes per arm to compare",
+    "no_corrections": "no corrections in either arm yet",
+    "unresolved": "no clear difference yet, and too few episodes to rule out "
+                  "recall halving corrections",
+    "no_effect": "no measurable effect: recall does not halve how often you "
+                 "correct the agent",
+    "fewer_corrections": "you correct the agent less often with recall",
+    "more_corrections": "you correct the agent MORE often with recall",
+}
+
+
+def format_corrections(c: dict) -> list[str]:
+    """The quality half of the holdout: corrections after an episode."""
+    def rate(arm):
+        if f"rate_{arm}_pct" not in c:
+            return "-"
+        return f"{c[f'rate_{arm}_pct']:.1f}% ({c[f'corrected_{arm}']}/{c[f'n_{arm}']})"
+
+    lines = [f"  corrected afterwards:    recall={rate('recall')}  "
+             f"withheld={rate('withheld')}"]
+    if "delta_pts" in c:
+        lines.append(
+            f"  correction difference: {c['delta_pts']:+.1f} pts "
+            f"(positive = fewer with recall), detectable floor {c['mde_pts']:.1f} pts")
+    if c["verdict"] == "unresolved" and c.get("n_needed_per_arm"):
+        lines.append(
+            f"  ~{c['n_needed_per_arm']:,} episodes per arm would resolve recall "
+            f"halving corrections at this rate")
+    lines.append(f"  CORRECTIONS: {CORRECTION_VERDICT_TEXT[c['verdict']]}")
+    return lines
 
 
 HOLDOUT_VERDICT_TEXT = {
@@ -534,10 +639,17 @@ def format_holdout(measured: dict) -> list[str]:
             f"  ~{measured['n_needed_per_arm']:,} episodes per arm would resolve a "
             f"{HOLDOUT_TARGET_EFFECT_PCT:.0f}% effect at this variance")
     lines.append(f"  VERDICT: {HOLDOUT_VERDICT_TEXT[v]}")
+    if measured.get("corrections"):
+        lines.extend(format_corrections(measured["corrections"]))
     lines.append(
         "  Both arms are prompts recall matched; only delivery was randomized, so")
     lines.append(
-        "  this difference is an effect, net of the tokens recall injected.")
+        "  each difference is recall's effect (cost is net of what it injected).")
+    if measured.get("corrections"):
+        lines.append(
+            "  A correction is the user's next prompt pushing back, as memor's")
+        lines.append(
+            "  detector reads it; its misreads fall on both arms alike.")
     return lines
 
 
