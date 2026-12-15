@@ -1,6 +1,8 @@
 """The outcome harness must not report a compression result from a broken arm."""
 from __future__ import annotations
 
+import pytest
+
 from memor.eval.agent_outcome import RunResult, main, summarize
 
 
@@ -42,4 +44,19 @@ def test_main_fails_when_an_arm_did_not_do_what_it_says(monkeypatch, tmp_path):
         ao, "run_one",
         lambda task, arm, rep, **kwargs: _run(arm, cost=1.0, firings=0, rep=rep),
     )
-    assert main(["--reps", "1", "--out", str(tmp_path / "out.jsonl")]) == 1
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")  # never used: run_one is stubbed
+    assert main(["--reps", "1", "--skip-check",
+                 "--out", str(tmp_path / "out.jsonl")]) == 1
+
+
+def test_main_refuses_to_run_without_a_login_for_the_sandbox(monkeypatch, tmp_path):
+    """A sandboxed HOME holds no login, so a missing key must stop the campaign
+    before any run, not produce a column of authentication errors."""
+    from memor.eval import agent_outcome as ao
+
+    monkeypatch.setattr(ao, "WORK", tmp_path)
+    monkeypatch.setattr(ao, "load_tasks", lambda ids=None: [{"id": "t"}])
+    monkeypatch.setattr(ao, "run_one", lambda *a, **k: pytest.fail("ran"))
+    for key in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    assert main(["--reps", "1", "--skip-check"]) == 2

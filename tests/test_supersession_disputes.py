@@ -6,7 +6,6 @@ import time
 import pytest
 
 from memor.embed.fake import FakeEmbedder
-from memor.retrieve.similarity import cosine_to_stored_sim
 from memor.store.sqlite_store import SqliteStore
 from memor.supersession import (
     find_and_record_disputes,
@@ -85,7 +84,7 @@ def test_find_and_record_uses_mocked_knn_band(tmp_path, monkeypatch):
     s, e = _store(tmp_path)
     old = _mem(s, e, "we use redis for cache", mid="o", created=1.0)
     new = _mem(s, e, "we switched to postgres for cache", mid="m", created=2.0)
-    band_sim = cosine_to_stored_sim(0.85)
+    band_sim = 0.85
 
     def fake_search(vec, scope, k=8):
         return [(old, band_sim)]
@@ -102,7 +101,7 @@ def test_find_skips_when_newer_than_candidate(tmp_path, monkeypatch):
     s, e = _store(tmp_path)
     newer = _mem(s, e, "newer fact", mid="newer", created=5.0)
     older_m = _mem(s, e, "older disputer attempt", mid="m", created=1.0)
-    band_sim = cosine_to_stored_sim(0.85)
+    band_sim = 0.85
 
     monkeypatch.setattr(s, "search", lambda *a, **k: [(newer, band_sim)])
     assert find_and_record_disputes(s, e, "m", project="p") == []
@@ -115,7 +114,7 @@ def test_backfill_disputes_is_idempotent(tmp_path, monkeypatch):
     old = _mem(s, e, "old redis cache decision", mid="o", created=1.0)
     _mem(s, e, "new postgres cache decision", mid="m", created=2.0)
     _mem(s, e, "unrelated auth note", mid="u", created=3.0)
-    band = cosine_to_stored_sim(0.85)
+    band = 0.85
 
     def fake_search(vec, scope, k=8):
         # When scanning M, return O in-band; otherwise empty.

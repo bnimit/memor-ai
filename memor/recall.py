@@ -4,6 +4,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from memor.retrieve.similarity import DEFAULT_MIN_COSINE
 from memor.types import Scope
 
 
@@ -78,13 +79,23 @@ def _injected_token_count_text(text: str, artifact) -> int:
     return max(1, count_tokens(text[:_TEXT_TRUNCATE_LEN]))
 
 
-#: Raw-cosine floor below which a dense candidate is treated as noise.
+#: Dense relevance floor, in true cosine (0.44875).
 #:
-#: This was 0.0, on the reasoning that relevant content scores above zero and
-#: noise below. Measured on a real store that margin does not exist: with these
-#: static embeddings a *good* match scores about 0.05, not 0.6, so a floor at
-#: 0.0 sits inside the noise band rather than beneath it and rejects genuine
-#: matches by hundredths.
+#: **Units.** Every number in the history below was measured on the store's
+#: old scale, ``1 - L2``, which the code then called "raw cosine". It was not:
+#: for unit vectors ``cos = 1 - (1 - s)^2 / 2``, so the old floor of -0.05 is
+#: cosine 0.449, 0.0 was 0.5, -0.1 is 0.395 and -0.2 is 0.28. "A good match
+#: scores about 0.05" meant cosine 0.55. The store now reports cosine and this
+#: constant is the exact conversion of the chosen -0.05, so the gate admits
+#: what it always did; see ``memor.retrieve.similarity``. Whether 0.449 is
+#: the right floor is a separate question -- an outside review found required
+#: evidence in the dense top four but just under it -- and must be answered
+#: with negative cases and a context budget, not by loosening it here.
+#:
+#: History, on the old scale. This was 0.0, on the reasoning that relevant
+#: content scores above zero and noise below. Measured on a real store that
+#: margin does not exist, so a floor at 0.0 sat inside the noise band rather
+#: than beneath it and rejected genuine matches by hundredths.
 #:
 #: Swept over ten realistic questions against a 2,403-artifact project, and
 #: eight questions the store has no history of at all (cooking, football,
@@ -113,7 +124,57 @@ def _injected_token_count_text(text: str, artifact) -> int:
 #: 45 queries rescued from returning nothing, 246 extra memories, and still
 #: nothing admitted for eight subjects the store has no history of. Real but
 #: modest; -0.1 remains where noise starts, so the floor stays here.
-DEFAULT_MIN_SIMILARITY = -0.05
+DEFAULT_MIN_SIMILARITY = DEFAULT_MIN_COSINE
+
+
+def apply_budget(hits: list, max_tokens: int, inject_mode: str = "value") -> list:
+    """Keep hits in order until the next would exceed ``max_tokens``.
+
+    The first hit is always kept, however large: an answer truncated by the
+    renderer beats none. ``max_tokens <= 0`` means no budget.
+    """
+    if max_tokens <= 0:
+        return list(hits)
+    kept, running = [], 0
+    for h in hits:
+        cost = _injected_token_count_text(_injected_text(h.artifact, inject_mode), h.artifact)
+        if running + cost > max_tokens and kept:
+            break
+        kept.append(h)
+        running += cost
+    return kept
+
+
+def render_context(hits: list, project: str, status: str,
+                   inject_mode: str = "value") -> tuple[str, int, float, str]:
+    """The context block an agent is given: ``(text, tokens, top_score, status
+    message)``. Shared with anything that must deliver evidence exactly as
+    recall does, such as the eval's hand-selected evidence arm."""
+    top_score = hits[0].score if hits else 0.0
+    tokens = sum(_injected_token_count_text(_injected_text(h.artifact, inject_mode), h.artifact)
+                 for h in hits)
+    msg = _status_message(status, project, len(hits), tokens, top_score)
+    lines = []
+    if hits:
+        lines.append(f"## Recalled Memories (project: {project})")
+        lines.append("")
+        for i, h in enumerate(hits, 1):
+            a = h.artifact
+            kind_tag = a.meta.get("mem_type", a.kind)
+            raw_text = _injected_text(a, inject_mode)
+            text = raw_text if len(raw_text) <= _TEXT_TRUNCATE_LEN else raw_text[:_TEXT_TRUNCATE_LEN] + "..."
+            source_parts = []
+            sid = a.meta.get("session_id")
+            if sid:
+                source_parts.append(f"session {sid[:8]}")
+            source_parts.append(_format_timestamp(a.created_at))
+            source = ", ".join(source_parts)
+            lines.append(f"### {i}. [{kind_tag}] {text}")
+            lines.append(f"Source: {source} | score: {h.score:.3f}")
+            lines.append("")
+    lines.append("---")
+    lines.append(msg)
+    return "\n".join(lines), tokens, top_score, msg
 
 
 def recall(query: str, project: str, db_path: str, *,
@@ -151,59 +212,23 @@ def recall(query: str, project: str, db_path: str, *,
     store = SqliteStore(db_path, dim=embedder.dim)
     retriever = Retriever(store, embedder, k=k, min_similarity=min_similarity,
                           use_keys=_use_keys)
-    trace = retriever.query(query, Scope(project=project))
+    # Exclusions travel in the scope, so the store drops them before the top k
+    # is taken. Filtering the retriever's output instead, as this once did,
+    # left a hole for every excluded hit: a session whose own transcript ranked
+    # first got k minus that many results, or none.
+    scope = Scope(project=project,
+                  exclude_ids=frozenset(exclude_ids) if exclude_ids else None,
+                  exclude_session=session_id or None)
+    trace = retriever.query(query, scope)
 
     hits = list(trace.hits)
-    if session_id:
-        hits = [h for h in hits if h.artifact.meta.get("session_id") != session_id]
-    if exclude_ids:
-        hits = [h for h in hits if h.artifact.id not in exclude_ids]
     # Strict profile may raise the score floor, drop chunks when memories
     # exist, and cap hit count. Default profile is a no-op pass-through.
     from memor.recall_policy import apply_recall_policy
     hits, _policy_meta = apply_recall_policy(hits, threshold=threshold)
-    if max_tokens > 0:
-        budget_hits = []
-        running = 0
-        for h in hits:
-            cost = _injected_token_count_text(_injected_text(h.artifact, _inject_mode), h.artifact)
-            if running + cost > max_tokens and budget_hits:
-                break
-            budget_hits.append(h)
-            running += cost
-        hits = budget_hits
-    top_score = hits[0].score if hits else 0.0
-    tokens = sum(_injected_token_count_text(_injected_text(h.artifact, _inject_mode), h.artifact) for h in hits)
-
-    if not hits:
-        status = "no_hits"
-    else:
-        status = _detect_status(store, project, len(hits))
-
-    msg = _status_message(status, project, len(hits), tokens, top_score)
-
-    lines = []
-    if hits:
-        lines.append(f"## Recalled Memories (project: {project})")
-        lines.append("")
-        for i, h in enumerate(hits, 1):
-            a = h.artifact
-            kind_tag = a.meta.get("mem_type", a.kind)
-            raw_text = _injected_text(a, _inject_mode)
-            text = raw_text if len(raw_text) <= _TEXT_TRUNCATE_LEN else raw_text[:_TEXT_TRUNCATE_LEN] + "..."
-            source_parts = []
-            sid = a.meta.get("session_id")
-            if sid:
-                source_parts.append(f"session {sid[:8]}")
-            source_parts.append(_format_timestamp(a.created_at))
-            source = ", ".join(source_parts)
-            lines.append(f"### {i}. [{kind_tag}] {text}")
-            lines.append(f"Source: {source} | score: {h.score:.3f}")
-            lines.append("")
-
-    lines.append("---")
-    lines.append(msg)
-    formatted = "\n".join(lines)
+    hits = apply_budget(hits, max_tokens, _inject_mode)
+    status = _detect_status(store, project, len(hits)) if hits else "no_hits"
+    formatted, tokens, top_score, msg = render_context(hits, project, status, _inject_mode)
 
     ms = (time.perf_counter() - t0) * 1000
     return RecallResult(

@@ -35,7 +35,8 @@ def test_min_similarity_drops_anticorrelated_before_blend(tmp_path):
         _make("noise", "completely separate unrelated kitchen content", now),  # irrelevant, brand new
     ]
     s.add_artifacts(arts, e.embed([a.text for a in arts]))
-    r = Retriever(s, e, k=8, min_similarity=0.1, edge_expand=False)
+    # 0.595 cosine: the 0.1 this test was written with, on the old 1 - L2 scale.
+    r = Retriever(s, e, k=8, min_similarity=0.595, edge_expand=False)
     trace = r.query("auth refresh token", Scope(project="stablex"))
     ids = [h.artifact.id for h in trace.hits]
     assert "good" in ids

@@ -244,14 +244,15 @@ def test_distilled_state_roundtrip(tmp_path, monkeypatch):
     state_dir = tmp_path
     monkeypatch.setattr("memor.daemon.DISTILLED_FILE", state_file)
     monkeypatch.setattr("memor.daemon.STATE_DIR", state_dir)
-    save_distilled_state({"sess1", "sess2"})
+    save_distilled_state({"sess1", "sess2"})  # the old set form still saves
     assert state_file.exists()
     loaded = load_distilled_state()
-    assert loaded == {"sess1", "sess2"}
+    assert set(loaded) == {"sess1", "sess2"}
 
 def test_distilled_state_missing(tmp_path, monkeypatch):
     monkeypatch.setattr("memor.daemon.DISTILLED_FILE", tmp_path / "nope.json")
-    assert load_distilled_state() == set()
+    loaded = load_distilled_state()
+    assert len(loaded) == 0 and loaded.awaiting == set()
 
 
 # -- auto-distill --------------------------------------------------------------

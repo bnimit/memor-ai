@@ -4,6 +4,82 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Retrieval answers within scope, and distillation follows corrections
+
+Prompted by an outside review of whether a fresh agent can pick up where
+another left off. Each fix has a test that fails on the previous code.
+
+**Fixed**
+
+- **A project's memories could vanish behind another project's.** Vector
+  search took the nearest 200 rows across the whole store, then filtered by
+  project, kind and time. A closer or larger neighbouring project left fewer
+  results, or none, and lexical search was then skipped too. Search is now
+  exact within scope: it widens when the first pass is saturated and, past
+  sqlite-vec's 4,096-row cap, scans only the in-scope rows. Adding unrelated
+  projects no longer changes a project's results.
+- **Similarity was not cosine.** The store reported `1 - L2` while every
+  threshold and comment called it cosine. Rankings were unaffected (vectors
+  are unit-length), and the recall floor keeps exactly its old effect: it is
+  now written as cosine 0.44875, the conversion of the old -0.05. Two dedup
+  checks written in cosine now actually fire: global promotion's 0.85
+  (previously cosine 0.989) and fact dedup's 0.92 (previously 0.997), so
+  fewer near-duplicate memories are stored.
+- **Excluded hits cost slots.** The live session's own transcript and
+  already-served memories were removed after the top k was chosen, leaving
+  holes. They are now excluded before ranking, the proxy excludes its own
+  session too, and graph expansion can no longer pull in another project's
+  or the live session's chunks.
+- **A reversed decision stayed distilled.** Sessions were distilled once, on
+  first sight. A session that changes is now re-distilled after ten quiet
+  minutes, and the memories the new pass overturned are retired, reversibly
+  and with their source links kept. Existing sessions adopt their current
+  state on upgrade without being re-distilled.
+- **Code compression broke on tree-sitter-language-pack 2.** Version 2 dropped
+  `get_parser` and fetches grammars over the network on first use, so the
+  `code` extra is now capped below 2. The eval grader's `pytest-json-report`
+  plugin is now a declared dev dependency instead of an undeclared assumption.
+
+**Added**
+
+- **Exact identifiers are looked up even when nothing scores as similar.**
+  With the dense channel empty, a rare `snake_case` name, path, commit hash,
+  error code or flag in the question is searched as a phrase. Plain words are
+  still never searched alone, and an identifier found in more than 1% of the
+  store is not treated as evidence.
+
+- **The agent-outcome eval no longer leaves the answer in the workspace.**
+  Runs got the fix commit's tree with only `memor/` reverted, so the grading
+  tests were present, `git diff` printed the fix in reverse and `git log -p`
+  showed it. Each run now gets the parent commit's tree with no history and
+  no task manifests, hidden tests graded in a separate tree against the
+  agent's source edits only, and a private `HOME`, so runs cannot read each
+  other's transcripts, ledger or recall sidecar. `--check` validates every
+  task with no model calls (a no-op must fail it, the fix's own change must
+  pass it), and campaigns skip a task that fails. The November pilot's 10/10
+  resolution is marked uninformative in its write-up.
+- **A recall arm for the eval**, through the production `memor-hook` against
+  a private copy of a frozen store (`--memory-db`), refused if the store holds
+  anything created after the fix. A run where the hook ran and found nothing
+  counts as an abstention; outcome is reported as wins, losses and ties
+  against `bare`, paired by task. The reviewer's starter case is task
+  `memor-1414f72`, with the path-with-spaces test reported separately.
+- **An evidence arm for the eval**: hand-selected evidence from before the
+  fix, delivered through the same hook event, prompt-tier budget, token
+  accounting and rendering as recall (`memor.recall.apply_budget` and
+  `render_context`, now shared), so it differs from the recall arm only in
+  what was selected. Evidence created after the fix, naming a grading test or
+  containing a line of the fix is refused. Each run records the ids that
+  actually reached the agent, for recall too, and the summary pairs recall
+  against evidence. Tasks with no evidence skip the arm. The starter case
+  carries one item: commit 0e102a2's paragraph on project paths with spaces.
+
+**Upgrade note**
+
+- `MEMOR_MIN_SIMILARITY` is now read as cosine. If you set it on the old
+  scale, convert with `cos = 1 - (1 - old)^2 / 2`: an old 0.0 is 0.5, and an
+  old -0.05 is 0.44875.
+
 ### Codex through the proxy, and savings in dollars per model
 
 **Added**

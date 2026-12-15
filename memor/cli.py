@@ -670,7 +670,8 @@ def reingest(project: str = typer.Option(None, help="Only reingest a specific pr
                 count += n
         save_state(state)
         distilled = load_distilled_state()
-        distilled -= {sid for sid in distilled if True}
+        distilled.clear()
+        distilled.awaiting.clear()
         save_distilled_state(distilled)
         typer.echo(f"Done: re-ingested {count} chunks for project '{project}'")
     else:

@@ -131,19 +131,54 @@ def scan_transcripts(projects_dir: Path) -> list[tuple[Path, str]]:
     return results
 
 
-def load_distilled_state() -> set[str]:
-    """Load the set of already-distilled session IDs."""
+class DistillState(dict):
+    """Which revision of each session has been distilled: ``{session_id: rev}``.
+
+    A session used to be distilled once, the first time any of it was seen,
+    and never again: a decision reversed later in the same session reached raw
+    search but the distilled memory kept the abandoned one. Recording the
+    revision lets a changed session be distilled again.
+
+    ``None`` as a revision marks a session distilled before revisions were
+    recorded. It adopts its current revision without re-distilling, so an
+    upgrade does not re-run the LLM over the whole history; only later
+    changes count. ``awaiting`` holds sessions that changed but are still
+    active, so the daemon keeps checking them after ingest goes quiet.
+    """
+
+    def __init__(self, *args, awaiting=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.awaiting: set[str] = set(awaiting or ())
+
+    @classmethod
+    def coerce(cls, value) -> "DistillState":
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, dict):
+            return cls(value)
+        return cls({sid: None for sid in (value or ())})
+
+
+def load_distilled_state() -> DistillState:
+    """Load per-session distilled revisions. Reads the old list format too."""
     if DISTILLED_FILE.exists():
         try:
-            return set(json.loads(DISTILLED_FILE.read_text()))
+            data = json.loads(DISTILLED_FILE.read_text())
         except (json.JSONDecodeError, OSError):
-            return set()
-    return set()
+            return DistillState()
+        if isinstance(data, dict) and "sessions" in data:
+            return DistillState(data.get("sessions") or {},
+                                awaiting=data.get("awaiting") or ())
+        return DistillState.coerce(data)
+    return DistillState()
 
 
-def save_distilled_state(distilled: set[str]) -> None:
+def save_distilled_state(distilled) -> None:
+    state = DistillState.coerce(distilled)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    DISTILLED_FILE.write_text(json.dumps(sorted(distilled), indent=2))
+    DISTILLED_FILE.write_text(json.dumps(
+        {"version": 2, "sessions": dict(sorted(state.items())),
+         "awaiting": sorted(state.awaiting)}, indent=2))
 
 
 def _make_llm():
@@ -240,11 +275,96 @@ def ingest_unit(unit: IngestUnit, store: SqliteStore, embedder) -> int:
     return len(new_arts)
 
 
+#: A changed session is re-distilled once it has been quiet this long, so an
+#: active session costs one LLM pass when it settles rather than one per poll.
+REDISTILL_IDLE_SECONDS = 600
+
+
+def _session_revisions(store: SqliteStore) -> dict[str, tuple[str, float]]:
+    """``{session_id: (revision, last_chunk_time)}`` without reading any text.
+
+    The revision is the chunk count and the highest ``ord``: ingest appends,
+    so a session that grew, or had a chunk replaced, gets a new one.
+    """
+    rows = store.db.execute("""
+        SELECT COALESCE(json_extract(meta, '$.session_id'), '?') AS sid,
+               COUNT(*) AS n,
+               MAX(CAST(json_extract(meta, '$.ord') AS INTEGER)) AS max_ord,
+               MAX(created_at) AS last
+        FROM artifacts WHERE kind = 'session_chunk' GROUP BY sid
+    """).fetchall()
+    return {r["sid"]: (f"{r['n']}:{r['max_ord']}", float(r["last"] or 0.0))
+            for r in rows}
+
+
+def _session_chunks(store: SqliteStore, sid: str) -> list:
+    if sid == "?":
+        rows = store.db.execute(
+            "SELECT * FROM artifacts WHERE kind='session_chunk' "
+            "AND json_extract(meta, '$.session_id') IS NULL").fetchall()
+    else:
+        rows = store.db.execute(
+            "SELECT * FROM artifacts WHERE kind='session_chunk' "
+            "AND json_extract(meta, '$.session_id') = ?", (sid,)).fetchall()
+    chunks = [store._row_to_artifact(r) for r in rows]
+    chunks.sort(key=lambda a: a.meta.get("ord", 0))
+    return chunks
+
+
+def _session_memories(store: SqliteStore, sid: str) -> set[str]:
+    """Active memories this session's distillation produced."""
+    rows = store.db.execute(
+        "SELECT id FROM artifacts WHERE kind='memory' AND source='distill' "
+        "AND active=1 AND json_extract(meta, '$.session_id') = ?", (sid,)).fetchall()
+    return {r["id"] for r in rows}
+
+
+def _retire(store: SqliteStore, memory_id: str) -> None:
+    """Take a superseded conclusion out of retrieval, reversibly.
+
+    The row and its derived_from edges stay, so provenance survives; only the
+    search indexes and the active flag change, as in redistill_project.
+    """
+    store._deactivate_artifact(memory_id)
+    store.db.execute("UPDATE artifacts SET active=0 WHERE id=?", (memory_id,))
+    store.delete_keys(memory_id)
+
+
 def distill_new_sessions(
-    store: SqliteStore, embedder, llm, distilled: set[str]
-) -> set[str]:
-    """Distill any sessions that haven't been distilled yet. Returns updated set.
-    Uses full LLM distiller if llm is provided, otherwise falls back to extractive-only."""
+    store: SqliteStore, embedder, llm, distilled, now: float | None = None,
+) -> DistillState:
+    """Distill new sessions, and re-distill changed ones once they go quiet.
+
+    A session never seen is distilled at once, as before. A session whose
+    revision changed since it was distilled waits until it has been idle for
+    REDISTILL_IDLE_SECONDS, then is distilled again from all its chunks, and
+    its earlier memories that the new pass neither produced nor reproduced are
+    retired: those are the conclusions the rest of the session overturned. A
+    pass that yields nothing retires nothing, since an empty answer is more
+    likely a failed run than a session with no conclusions left.
+
+    Uses the full LLM distiller if llm is provided, otherwise falls back to
+    extractive-only. Accepts a plain set of session ids, the old format.
+    """
+    state = DistillState.coerce(distilled)
+    now = time.time() if now is None else now
+    revisions = _session_revisions(store)
+
+    work: list[tuple[str, str, bool]] = []  # (sid, revision, is_redistill)
+    for sid, (rev, last) in revisions.items():
+        if sid not in state:
+            work.append((sid, rev, False))
+        elif state[sid] is None:
+            state[sid] = rev  # distilled before revisions were kept: adopt
+        elif state[sid] == rev:
+            state.awaiting.discard(sid)
+        elif now - last >= REDISTILL_IDLE_SECONDS:
+            work.append((sid, rev, True))
+        else:
+            state.awaiting.add(sid)
+    if not work:
+        return state
+
     from memor.llm.llama_cpp import LlamaCppLLM
     if isinstance(llm, LlamaCppLLM):
         from memor.distill.distiller import LocalDistiller
@@ -256,19 +376,13 @@ def distill_new_sessions(
     else:
         from memor.distill.distiller import ExtractiveDistiller
         d = ExtractiveDistiller(store, embedder)
-    rows = store.db.execute(
-        "SELECT * FROM artifacts WHERE kind='session_chunk'"
-    ).fetchall()
-    by_session: dict[str, list] = {}
-    for r in rows:
-        a = store._row_to_artifact(r)
-        sid = a.meta.get("session_id", "?")
-        by_session.setdefault(sid, []).append(a)
+    mode = "abstractive" if llm else "extractive (LLM-free)"
+    print(f"  running {mode} distillation on {len(work)} session(s)...")
 
-    for sid, chunks in by_session.items():
-        if sid in distilled:
+    for sid, rev, again in work:
+        chunks = _session_chunks(store, sid)
+        if not chunks:
             continue
-        chunks.sort(key=lambda a: a.meta.get("ord", 0))
         total_tok = sum(c.token_count for c in chunks)
         # Cap context sent to LLM
         if total_tok > MAX_DISTILL_TOKENS:
@@ -276,14 +390,27 @@ def distill_new_sessions(
         else:
             selected = chunks
         project = chunks[0].project
+        prior = _session_memories(store, sid) if again else set()
         try:
             mem_ids = d.distill_session(sid, selected, project=project)
-            distilled.add(sid)
-            if mem_ids:
-                print(f"  distilled session {sid[:20]}... -> {len(mem_ids)} memories")
         except Exception as e:
             print(f"  ERROR distilling {sid[:20]}...: {e}")
-    return distilled
+            continue
+        retired = 0
+        kept = set(mem_ids) | set(getattr(d, "matched", ()) or ())
+        if again and kept:
+            for old in sorted(prior - kept):
+                _retire(store, old)
+                retired += 1
+            store.db.commit()
+        state[sid] = rev
+        state.awaiting.discard(sid)
+        if again:
+            print(f"  re-distilled session {sid[:20]}... -> "
+                  f"{len(mem_ids)} new, {retired} retired")
+        elif mem_ids:
+            print(f"  distilled session {sid[:20]}... -> {len(mem_ids)} memories")
+    return state
 
 
 COMPACT_SIM_THRESHOLD = 0.85
@@ -365,7 +492,7 @@ def run_poll_cycle(
     embedder,
     projects_dir: Path = CLAUDE_PROJECTS_DIR,
     llm=None,
-    distilled: set[str] | None = None,
+    distilled: DistillState | set[str] | None = None,
     *,
     kimi_sessions_dir: Path | None = None,
     kimi_json_path: Path | None = None,
@@ -374,7 +501,7 @@ def run_poll_cycle(
     codex_sessions_dir: Path | None = None,
     cursor_db_path: Path | None = None,
     document_dirs: list[Path] | None = None,
-) -> tuple[dict[str, float], set[str], dict[str, int]]:
+) -> tuple[dict[str, float], DistillState, dict[str, int]]:
     """Run one poll cycle: ingest new units, then distill new sessions.
 
     Claude is always scanned via ``projects_dir``. Kimi/Goose/Cursor are scanned
@@ -383,8 +510,7 @@ def run_poll_cycle(
 
     Returns (updated ingest state, updated distilled set, chunks_by_agent).
     """
-    if distilled is None:
-        distilled = set()
+    distilled = DistillState.coerce(distilled)
 
     units = scan_all_sources(
         claude_projects_dir=projects_dir,
@@ -442,14 +568,11 @@ def run_poll_cycle(
 
     new_ingested = bool(touched)
 
-    # Auto-distill new sessions (LLM if available, extractive fallback otherwise)
-    if new_ingested:
-        new_sids = {_session_id_for(u) for u in touched}
-        needs_distill = any(s and s not in distilled for s in new_sids)
-        if needs_distill:
-            mode = "abstractive" if llm else "extractive (LLM-free)"
-            print(f"  running {mode} distillation on new sessions...")
-            distilled = distill_new_sessions(store, embedder, llm, distilled)
+    # Distill new sessions, and re-distill changed ones once they go quiet (LLM
+    # if available, extractive fallback otherwise). A session waiting to settle
+    # has to be checked on quiet polls too, or it would wait for more ingest.
+    if new_ingested or distilled.awaiting:
+        distilled = distill_new_sessions(store, embedder, llm, distilled)
 
     # Feedback + turn metrics only for units that actually stored new chunks.
     # Re-running this on every mtime bump of a fully-ingested file was another

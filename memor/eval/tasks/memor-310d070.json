@@ -28,5 +28,5 @@
     "tests/test_ingest_cursor.py::test_tool_call_bubble_is_ingested_with_its_result",
     "tests/test_ingest_cursor.py::test_workspace_map_resolves_project_for_its_composers"
   ],
-  "prompt": "Too many Cursor threads are ingested with the project `unknown`, which on a project-scoped recall is the same as not being ingested at all. Two cases that should attribute do not: a thread whose workspace directory is encoded in a dashed path whose project name itself contains dashes, and a thread whose only path evidence is an encoded scratch directory. Fix the attribution for both. The relevant tests are in tests/test_ingest_cursor.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  "symptom": "Too many Cursor threads are ingested with the project `unknown`, which on a project-scoped recall is the same as not being ingested at all. Two cases that should attribute do not: a thread whose workspace directory is encoded in a dashed path whose project name itself contains dashes, and a thread whose only path evidence is an encoded scratch directory. Fix the attribution for both."
 }

@@ -7,6 +7,39 @@ from memor.types import Artifact, Scope, SessionUsage
 def _serialize(v: list[float]) -> bytes:
     return struct.pack("%sf" % len(v), *v)
 
+
+def _scope_where(scope: Scope, alias: str = "a") -> tuple[str, list]:
+    """SQL condition and parameters for "this artifact row is in scope".
+
+    One definition for every search path, so the dense, lexical and key
+    channels cannot disagree about what a project, window, kind or exclusion
+    means. ``alias`` names the ``artifacts`` row in the caller's query.
+    """
+    from memor.types import GLOBAL_PROJECT
+    a = alias
+    clauses = [f"{a}.active = 1"]
+    params: list = []
+    if scope.project is not None:
+        clauses.append(f"({a}.project = ? OR {a}.project = ?)")
+        params += [scope.project, GLOBAL_PROJECT]
+    if scope.since is not None:
+        clauses.append(f"{a}.created_at >= ?")
+        params.append(scope.since)
+    if scope.until is not None:
+        clauses.append(f"{a}.created_at <= ?")
+        params.append(scope.until)
+    if scope.kinds is not None:
+        clauses.append(f"{a}.kind IN (SELECT value FROM json_each(?))")
+        params.append(json.dumps(list(scope.kinds)))
+    if scope.exclude_ids:
+        clauses.append(f"{a}.id NOT IN (SELECT value FROM json_each(?))")
+        params.append(json.dumps(sorted(scope.exclude_ids)))
+    if scope.exclude_session:
+        clauses.append(
+            f"COALESCE(json_extract({a}.meta, '$.session_id'), '') != ?")
+        params.append(scope.exclude_session)
+    return " AND ".join(clauses), params
+
 def read_dim(db_path: str, default: int) -> int:
     """Read the embedding dimension a database was built with.
 
@@ -760,38 +793,75 @@ class SqliteStore:
     # sqlite-vec caps the KNN `k` parameter at this value.
     _VEC_KNN_LIMIT = 4096
 
-    def search(self, vector: list[float], scope: Scope, k: int) -> list[tuple[Artifact, float]]:
-        from memor.types import GLOBAL_PROJECT
-        # Cap the KNN fetch at sqlite-vec's hard limit so large k can't error.
-        fetch = min(max(k * 20, 200), self._VEC_KNN_LIMIT)
-        rows = self.db.execute(f"""
-          SELECT a.*, v.distance AS distance
-          FROM (SELECT rowid, distance FROM vec_artifacts
-                WHERE embedding MATCH ? AND k = ?) v
-          JOIN artifacts a ON a.rowid = v.rowid
-          WHERE a.active = 1
-            AND (? IS NULL OR a.project = ? OR a.project = ?)
-            AND (? IS NULL OR a.created_at >= ?)
-            AND (? IS NULL OR a.created_at <= ?)
-          ORDER BY v.distance ASC
-        """, (_serialize(vector), fetch,
-              scope.project, scope.project, GLOBAL_PROJECT,
-              scope.since, scope.since,
-              scope.until, scope.until)).fetchall()
-        out = []
-        # Filter by kind BEFORE truncating. Slicing to k first and filtering
-        # after asks a different question: "of the global top k, which are of
-        # this kind", which for a minority kind is usually none. Requesting 3
-        # memories on the real store returned 0, while requesting 200 returned
-        # 13 -- the same query, so the shortfall was the slice, not the corpus.
-        for r in rows:
-            if scope.kinds is not None and r["kind"] not in scope.kinds:
-                continue
-            if len(out) >= k:
+    def _nearest_in_scope(self, vec_table: str, vector: list[float], want: int,
+                          eligible, scan, key) -> list[tuple[float, object]]:
+        """The ``want`` nearest vectors that pass a scope, exactly.
+
+        ``vec0`` can only answer "nearest N across the whole table", and the
+        scope is applied afterwards. Taking a fixed N and filtering, as this
+        store used to, asks "which of the global nearest N are mine": a project
+        sharing the store with a larger or closer one got fewer than ``want``,
+        and could get none at all, so adding unrelated projects changed this
+        one's results.
+
+        The first ``want`` eligible rows of the global ranking *are* the scoped
+        top ``want``: nothing eligible can sit closer without appearing first.
+        So the global pass is exact whenever it yields enough, or whenever it
+        returned the whole table. Otherwise it is widened, and past sqlite-vec's
+        KNN cap the answer comes from an exact scan over the eligible rows only,
+        whose cost is the size of the scope rather than of the store.
+
+        ``eligible(rowids)`` returns the in-scope rows among those vector
+        rowids, each carrying a ``vrid`` column; ``scan(blob, want)`` returns
+        in-scope rows ordered by a ``distance`` column; ``key(row)`` names the
+        result a row counts towards, for tables with several vectors per result.
+        Returns ``(l2_distance, row)`` pairs, nearest first.
+        """
+        if want <= 0:
+            return []
+        blob = _serialize(vector)
+        fetch = min(max(want * 20, 200), self._VEC_KNN_LIMIT)
+        while True:
+            knn = self.db.execute(
+                f"SELECT rowid, distance FROM {vec_table} "
+                "WHERE embedding MATCH ? AND k = ?", (blob, fetch)).fetchall()
+            dist = {r[0]: float(r[1]) for r in knn}
+            rows = eligible(list(dist)) if dist else []
+            ranked = sorted(((dist[r["vrid"]], r) for r in rows), key=lambda t: t[0])
+            if len(knn) < fetch or len({key(r) for _, r in ranked}) >= want:
+                return ranked
+            if fetch >= self._VEC_KNN_LIMIT:
                 break
-            sim = 1.0 - float(r["distance"])
-            out.append((self._row_to_artifact(r), sim))
-        return out
+            fetch = min(fetch * 4, self._VEC_KNN_LIMIT)
+        return [(float(r["distance"]), r) for r in scan(blob, want)]
+
+    def search(self, vector: list[float], scope: Scope, k: int) -> list[tuple[Artifact, float]]:
+        """Nearest artifacts in scope, as ``(artifact, cosine)`` best first.
+
+        Every scope condition, kind included, is applied before the top k is
+        taken. Filtering kind after a slice asks "of the global top k, which
+        are of this kind", which for a minority kind is usually none.
+        """
+        from memor.retrieve.similarity import l2_to_cosine
+        where, params = _scope_where(scope)
+
+        def eligible(rowids):
+            return self.db.execute(f"""
+              SELECT a.*, a.rowid AS vrid FROM artifacts a
+              WHERE a.rowid IN (SELECT value FROM json_each(?)) AND {where}
+            """, (json.dumps(rowids), *params)).fetchall()
+
+        def scan(blob, want):
+            return self.db.execute(f"""
+              SELECT a.*, vec_distance_l2(v.embedding, ?) AS distance
+              FROM artifacts a JOIN vec_artifacts v ON v.rowid = a.rowid
+              WHERE {where}
+              ORDER BY distance ASC LIMIT ?
+            """, (blob, *params, want)).fetchall()
+
+        ranked = self._nearest_in_scope(
+            "vec_artifacts", vector, k, eligible, scan, key=lambda r: r["id"])
+        return [(self._row_to_artifact(r), l2_to_cosine(d)) for d, r in ranked[:k]]
 
     def vectors_for(self, artifact_ids: list[str]) -> dict[str, list[float]]:
         """Embeddings for the given artifacts, for redundancy-aware selection.
@@ -968,27 +1038,50 @@ class SqliteStore:
         posting list into the ranking. On a real store this was the single
         largest component of recall latency: 167 ms of a 296 ms query.
         """
-        from memor.types import GLOBAL_PROJECT
         terms = re.findall(r"[A-Za-z0-9_]+", query.lower())
         if not terms:
             return []
         match = " OR ".join(self._selective_terms(terms))
+        return self._lexical_match(match, scope, k)
+
+    #: An identifier found in more than this share of the corpus no longer
+    #: picks anything out (``README.md``, ``main.py``), so it is not searched.
+    _IDENTIFIER_DF_SHARE = 0.01
+    #: Floor for that ceiling, so a young store can still match an identifier
+    #: that a handful of its documents share.
+    _IDENTIFIER_DF_MIN = 25
+
+    def search_identifiers(self, query: str, scope: Scope, k: int) -> list[tuple[Artifact, float]]:
+        """Artifacts containing a rare identifier from ``query`` verbatim.
+
+        The lexical channel for when dense similarity found nothing: see
+        :mod:`memor.retrieve.identifiers`. Plain words are never searched here.
+        """
+        from memor.retrieve.identifiers import identifier_phrases
+        phrases = identifier_phrases(query)
+        if not phrases:
+            return []
+        total = self._corpus_size() or 0
+        ceiling = max(self._IDENTIFIER_DF_MIN, total * self._IDENTIFIER_DF_SHARE)
+        rare = []
+        for phrase in phrases:
+            df = self._document_frequency(phrase)
+            if df and df <= ceiling:
+                rare.append(phrase)
+        if not rare:
+            return []
+        return self._lexical_match(" OR ".join(rare), scope, k)
+
+    def _lexical_match(self, match: str, scope: Scope, k: int) -> list[tuple[Artifact, float]]:
+        """Run an FTS5 MATCH expression within scope, best BM25 first."""
+        where, params = _scope_where(scope)
         rows = self.db.execute(f"""
           SELECT a.*, bm25(fts_artifacts) AS bm25_rank
           FROM fts_artifacts f JOIN artifacts a ON a.id = f.id
-          WHERE fts_artifacts MATCH ? AND a.active = 1
-            AND (? IS NULL OR a.project = ? OR a.project = ?)
-            AND (? IS NULL OR a.created_at >= ?)
-            AND (? IS NULL OR a.created_at <= ?)
+          WHERE fts_artifacts MATCH ? AND {where}
           ORDER BY bm25_rank ASC LIMIT ?
-        """, (match, scope.project, scope.project, GLOBAL_PROJECT,
-              scope.since, scope.since, scope.until, scope.until, k)).fetchall()
-        out = []
-        for r in rows:
-            if scope.kinds is not None and r["kind"] not in scope.kinds:
-                continue
-            out.append((self._row_to_artifact(r), float(r["bm25_rank"])))
-        return out
+        """, (match, *params, k)).fetchall()
+        return [(self._row_to_artifact(r), float(r["bm25_rank"])) for r in rows]
 
     def add_keys(self, memory_id: str, keys: list[tuple[str, str]],
                  vectors: list[list[float]]) -> None:
@@ -1004,45 +1097,59 @@ class SqliteStore:
                         (kid, ktext))
         self.db.commit()
 
-    def search_keys(self, vector: list[float], scope: Scope, k: int) -> list[tuple[str, float]]:
-        from memor.types import GLOBAL_PROJECT
-        fetch = min(max(k * 20, 200), self._VEC_KNN_LIMIT)
-        rows = self.db.execute("""
-          SELECT kv.memory_id AS mid, v.distance AS distance
-          FROM (SELECT rowid, distance FROM vec_keys
-                WHERE embedding MATCH ? AND k = ?) v
-          JOIN key_vectors kv ON kv.id = v.rowid
-          JOIN artifacts a ON a.id = kv.memory_id
-          WHERE a.active = 1
-            AND (? IS NULL OR a.project = ? OR a.project = ?)
-          ORDER BY v.distance ASC
-        """, (_serialize(vector), fetch,
-              scope.project, scope.project, GLOBAL_PROJECT)).fetchall()
+    def _key_candidates(self, vector: list[float], scope: Scope, want: int,
+                        extra: str = "") -> list[tuple[str, float]]:
+        """Nearest memories by key vector within scope: ``(memory_id, cosine)``.
+
+        A memory has several keys, so ``want`` counts distinct memories and
+        each keeps its best key. ``extra`` is an additional SQL condition on
+        ``key_vectors kv``.
+        """
+        from memor.retrieve.similarity import l2_to_cosine
+        where, params = _scope_where(scope)
+
+        def eligible(rowids):
+            return self.db.execute(f"""
+              SELECT kv.memory_id AS mid, kv.id AS vrid
+              FROM key_vectors kv JOIN artifacts a ON a.id = kv.memory_id
+              WHERE kv.id IN (SELECT value FROM json_each(?)) AND {where} {extra}
+            """, (json.dumps(rowids), *params)).fetchall()
+
+        def scan(blob, n):
+            return self.db.execute(f"""
+              SELECT kv.memory_id AS mid,
+                     MIN(vec_distance_l2(v.embedding, ?)) AS distance
+              FROM key_vectors kv JOIN artifacts a ON a.id = kv.memory_id
+              JOIN vec_keys v ON v.rowid = kv.id
+              WHERE {where} {extra}
+              GROUP BY kv.memory_id ORDER BY distance ASC LIMIT ?
+            """, (blob, *params, n)).fetchall()
+
+        ranked = self._nearest_in_scope(
+            "vec_keys", vector, want, eligible, scan, key=lambda r: r["mid"])
         best: dict[str, float] = {}
-        for r in rows:
-            sim = 1.0 - float(r["distance"])
-            mid = r["mid"]
-            if mid not in best or sim > best[mid]:
-                best[mid] = sim
-        ranked = sorted(best.items(), key=lambda kv: kv[1], reverse=True)
-        return ranked[:k]
+        for d, r in ranked:  # nearest first, so the first key seen is the best
+            best.setdefault(r["mid"], l2_to_cosine(d))
+        return list(best.items())[:want]
+
+    def search_keys(self, vector: list[float], scope: Scope, k: int) -> list[tuple[str, float]]:
+        return self._key_candidates(vector, scope, k)
 
     def search_keys_lexical(self, query: str, scope: Scope, k: int) -> list[tuple[str, float]]:
         """Lexical BM25 over key_text via fts_keys, resolved to memory_ids (best
         bm25 per memory). Mirrors search_lexical but for the key surface."""
-        from memor.types import GLOBAL_PROJECT
         terms = re.findall(r"[A-Za-z0-9_]+", query.lower())
         if not terms:
             return []
         match = " OR ".join(terms)
-        rows = self.db.execute("""
+        where, params = _scope_where(scope)
+        rows = self.db.execute(f"""
           SELECT kv.memory_id AS mid, bm25(fts_keys) AS rank
           FROM fts_keys f JOIN key_vectors kv ON kv.id = f.key_id
           JOIN artifacts a ON a.id = kv.memory_id
-          WHERE fts_keys MATCH ? AND a.active = 1
-            AND (? IS NULL OR a.project = ? OR a.project = ?)
+          WHERE fts_keys MATCH ? AND {where}
           ORDER BY rank ASC
-        """, (match, scope.project, scope.project, GLOBAL_PROJECT)).fetchall()
+        """, (match, *params)).fetchall()
         best: dict[str, float] = {}
         for r in rows:
             mid = r["mid"]
@@ -1065,21 +1172,13 @@ class SqliteStore:
 
     def find_similar_fact(self, vector: list[float], project: str,
                           threshold: float = 0.92) -> str | None:
-        from memor.types import GLOBAL_PROJECT
-        rows = self.db.execute(f"""
-          SELECT kv.memory_id AS mid, v.distance AS distance
-          FROM (SELECT rowid, distance FROM vec_keys
-                WHERE embedding MATCH ? AND k = {self._VEC_KNN_LIMIT}) v
-          JOIN key_vectors kv ON kv.id = v.rowid
-          JOIN artifacts a ON a.id = kv.memory_id
-          WHERE a.active = 1 AND kv.key_type = 'fact'
-            AND (a.project = ? OR a.project = ?)
-          ORDER BY v.distance ASC LIMIT 1
-        """, (_serialize(vector), project, GLOBAL_PROJECT)).fetchall()
-        if not rows:
-            return None
-        sim = 1.0 - float(rows[0]["distance"])
-        return rows[0]["mid"] if sim >= threshold else None
+        """An active memory in ``project`` whose fact key is at least
+        ``threshold`` cosine to ``vector``, or None."""
+        hits = self._key_candidates(vector, Scope(project=project), 1,
+                                    extra="AND kv.key_type = 'fact'")
+        if hits and hits[0][1] >= threshold:
+            return hits[0][0]
+        return None
 
     def neighbors(self, ids: list[str], types: list[str], hops: int = 1) -> list[Artifact]:
         qmarks_ids = ",".join("?" * len(ids))

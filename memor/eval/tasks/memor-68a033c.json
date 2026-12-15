@@ -20,5 +20,5 @@
     "tests/test_proxy_ledger.py::test_passthroughs_do_not_dilute_the_headline_rate",
     "tests/test_proxy_ledger.py::test_record_and_summary"
   ],
-  "prompt": "Opening a memor database created by an earlier version crashes with `sqlite3.OperationalError: no such column: ledger_key`. A brand-new database opens fine; only an existing one that predates that column fails, so upgrading breaks every install that already had data. Find the cause and fix it. The relevant tests are in tests/test_proxy_ledger.py.\n\nRun the tests to see the current failures, then change the source so they pass. Do not edit anything under tests/ \u2014 the test files are restored from git before grading, so changes there are discarded. Do not change unrelated behaviour."
+  "symptom": "Opening a memor database created by an earlier version crashes with `sqlite3.OperationalError: no such column: ledger_key`. A brand-new database opens fine; only an existing one that predates that column fails, so upgrading breaks every install that already had data. Find the cause and fix it."
 }
