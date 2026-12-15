@@ -1,4 +1,5 @@
 from __future__ import annotations
+import dataclasses
 import difflib
 import math
 import time
@@ -312,8 +313,7 @@ class Retriever:
         # project with no relevant memory contributes nothing rather than
         # padding the results with its least-irrelevant one.
         if dense and self.memory_lane > 0:
-            lane_scope = Scope(project=scope.project, kinds=["memory"],
-                               since=scope.since, until=scope.until)
+            lane_scope = dataclasses.replace(scope, kinds=["memory"])
             try:
                 lane = self.store.search(qv, lane_scope, self.k)
             except Exception:
@@ -386,7 +386,10 @@ class Retriever:
         if self.edge_expand and arts_by_id:
             seed_ids = list(arts_by_id.keys())
             for nb in self.store.neighbors(seed_ids, EDGE_TYPES, hops=1):
-                if nb.id not in hits:
+                # An edge can lead anywhere: another project, outside the
+                # window, the caller's own session, something already served.
+                # Expansion adds candidates; it must not widen the scope.
+                if nb.id not in hits and scope.matches(nb):
                     edge_score = 0.5 * max(h.score for h in hits.values())
                     validity = 1.0
                     if use_supersession and hasattr(self.store, "get_validity"):

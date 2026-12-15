@@ -162,7 +162,10 @@ def inject_memory(provider: str, body: dict, *, project: str, db_path: str,
             embedder=embedder,
             k=5,  # Fewer results for proxy injection
             threshold=0.0,  # Use min_similarity filter instead
-            max_tokens=800  # Conservative token budget
+            max_tokens=800,  # Conservative token budget
+            # The live session's own transcript is what the agent is reading;
+            # the hook already excluded it, the proxy did not.
+            session_id=session_id or "",
         )
     except Exception:
         # If recall fails for any reason, return unchanged

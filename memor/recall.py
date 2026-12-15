@@ -162,13 +162,16 @@ def recall(query: str, project: str, db_path: str, *,
     store = SqliteStore(db_path, dim=embedder.dim)
     retriever = Retriever(store, embedder, k=k, min_similarity=min_similarity,
                           use_keys=_use_keys)
-    trace = retriever.query(query, Scope(project=project))
+    # Exclusions travel in the scope, so the store drops them before the top k
+    # is taken. Filtering the retriever's output instead, as this once did,
+    # left a hole for every excluded hit: a session whose own transcript ranked
+    # first got k minus that many results, or none.
+    scope = Scope(project=project,
+                  exclude_ids=frozenset(exclude_ids) if exclude_ids else None,
+                  exclude_session=session_id or None)
+    trace = retriever.query(query, scope)
 
     hits = list(trace.hits)
-    if session_id:
-        hits = [h for h in hits if h.artifact.meta.get("session_id") != session_id]
-    if exclude_ids:
-        hits = [h for h in hits if h.artifact.id not in exclude_ids]
     # Strict profile may raise the score floor, drop chunks when memories
     # exist, and cap hit count. Default profile is a no-op pass-through.
     from memor.recall_policy import apply_recall_policy
