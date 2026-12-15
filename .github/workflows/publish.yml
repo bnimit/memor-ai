@@ -1,0 +1,70 @@
+name: publish
+
+# Publishing a GitHub release uploads that exact tag to PyPI, so `pipx upgrade`
+# sees it. Releases used to be uploaded by hand, which left tagged versions
+# that never reached PyPI (0.13.1) and versions on main that were never tagged
+# (0.15.0). Authentication is PyPI trusted publishing: GitHub vouches for this
+# workflow with a short-lived OIDC token, so no PyPI token is stored anywhere.
+#
+# One-time setup on pypi.org: memor-cli -> Manage -> Publishing -> add a
+# GitHub publisher with owner bnimit, repository memor-ai, workflow
+# publish.yml, environment pypi.
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tag, package and __version__ agree
+        # A release whose tag disagrees with the package would publish a
+        # version nobody tagged, and PyPI never lets a version be replaced.
+        run: |
+          python - <<'PY'
+          import os, re, tomllib
+          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          pkg = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          init = re.search(r'__version__ = "([^"]+)"',
+                           open("memor/__init__.py").read()).group(1)
+          assert tag == pkg == init, f"tag {tag}, pyproject {pkg}, __version__ {init}"
+          print(f"publishing {pkg}")
+          PY
+
+      - name: Build and check
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+
+      - name: Install the wheel clean and run it
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install --quiet dist/*.whl
+          /tmp/clean/bin/memor version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
