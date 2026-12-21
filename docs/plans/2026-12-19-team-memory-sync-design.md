@@ -1,9 +1,51 @@
 # Team memory sync: design sketch
 
 **Date:** 2026-12-19
-**Status:** Sketch. Not approved, nothing built.
+**Status:** Shelved 2026-12-21. Nothing built. See [Why this is shelved](#why-this-is-shelved).
 **Related:** `docs/competitive-landscape-2026-08.md` (claude-mem's optional sync hub),
 `2026-09-17-temporal-validity-and-recall-design.md` (disputes and validity, which sync reuses)
+
+## Why this is shelved
+
+The rest of this document is kept as written, so the thinking is on record.
+We decided not to build it, for four reasons.
+
+**It costs tokens; it does not save them.** Compression is what saves tokens.
+Recall spends them: on the store the README reports, recall injects 47% of
+what compression saves. Teammates' memories would mean more recall hits and a
+smaller net saving. Any token benefit would be indirect (an agent that already
+knows the fix explores less), and nothing has measured it.
+
+**Savings don't reach a seat plan's bill.** Anthropic and OpenAI team and
+enterprise seats are priced per person, with usage limits. Saving tokens there
+means hitting those limits less often, not paying less. Savings become money
+only on pay-per-token API billing, and that is as true for one developer as
+for a team. "Teams on a team plan want token savings" is therefore not a case
+for this feature.
+
+**The only real case is time, and it is unproven.** The real benefit would be
+time: Bob not spending the hour Alice already spent. P0 below was meant to
+find out whether teammates' memories get used at all. That benefit does not
+depend on the plan a team is on, and it is not yet shown to exist.
+
+**It works against what makes memor distinct.** memor is local, needs no API
+key, and needs no cooperation from the agent. Team sync would make "nothing
+leaves the machine" a default rather than a rule. It would add setup (a
+remote, project linking, a review queue), a prompt-injection channel into
+every teammate's agent, and shared text that git history can never erase.
+
+### If teams ask for this later
+
+Start from a lighter option before reviving this design. A
+`memor export-decisions` command would write selected memories into the repo as
+ordinary files (`DECISIONS.md`, or architecture decision records) that the team
+reviews in a normal pull request. Every agent already reads repo files, and stale
+entries get fixed like any other code. That needs no sync and adds no new trust
+surface. It also keeps the repo as the authoritative source, which is the line
+the README draws against duplicating docs into memory.
+
+Reopen this design only if teams adopt that export and it proves too manual,
+and only with P0's measurement first.
 
 ## Problem
 
