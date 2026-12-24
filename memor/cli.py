@@ -1424,6 +1424,29 @@ def hook_worth_cmd(
         typer.echo(line)
 
 
+@app.command("offload-worth")
+def offload_worth_cmd(
+    sessions: int = typer.Option(
+        60, "--sessions", min=1, help="How many recent sessions to scan"),
+    threshold: int = typer.Option(
+        1500, "--threshold", min=1, help="Offload results over this many tokens"),
+    preview: int = typer.Option(
+        750, "--preview", min=1, help="Tokens of head and tail to keep"),
+):
+    """Whether storing large output and showing a preview would pay.
+
+    Replays the idea over your own sessions, on the Bash output the hook leaves
+    alone today, and charges for the retrievals it would cause. It changes
+    nothing: this decides whether the feature is worth building.
+    """
+    from memor.eval.offload_worth import report
+
+    if preview >= threshold:
+        raise typer.BadParameter("--preview must be smaller than --threshold")
+    for line in report(limit=sessions, threshold=threshold, preview=preview):
+        typer.echo(line)
+
+
 @app.command("uninstall-cursor-compress-hooks")
 def uninstall_cursor_compress_hooks_cmd():
     """Remove Memor Cursor Shell compression hooks and restore backups."""

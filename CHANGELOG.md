@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Added**
+
+- **`memor offload-worth`** replays recoverable offloading (store a large tool
+  result, show a head-and-tail preview) over your own sessions, on the Bash
+  output the hook declines today. It charges each retrieval for the extra
+  request it causes, and reports the retrieval rate above which offloading
+  loses. It decides whether to build the feature; it changes no output.
+
 ## [0.17.0] - 2026-12-15
 
 ### Retrieval answers within scope, and distillation follows corrections

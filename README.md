@@ -728,6 +728,10 @@ memor hook-worth                     What tool-output compression saved on your
                                      own Bash output, with its denominator, and
                                      on Grep and MCP output, reported apart
   --sessions N                       How many recent sessions to scan (default 60)
+memor offload-worth                  Whether storing large Bash output and showing
+                                     a preview would pay on your own sessions
+                                     (a replay; it changes nothing)
+  --sessions N / --threshold T / --preview T
 memor recall-worth                   Whether recall is earning its context budget,
                                      the randomized holdout result, and the
                                      whole-product ledger
