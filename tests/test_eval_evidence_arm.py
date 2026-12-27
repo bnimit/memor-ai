@@ -221,10 +221,11 @@ def test_evidence_run_end_to_end_with_a_stand_in_cli(tmp_path, monkeypatch):
 
     assert seen.exists(), r.error
     assert "Gesture App" in seen.read_text()
-    assert "## Recalled Memories (project: memor-ai)" in seen.read_text()
+    assert f"## Recalled Memories (project: {REPO.name})" in seen.read_text()
     assert r.error is None and r.evidence_calls == 1
     assert r.delivered_ids == ["evidence:0e102a2:spaces"]
     assert not r.resolved  # the stub changed no source
-    ws = tmp_path / "work" / "runs" / "memor-1414f72-evidence-1" / "memor-ai"
+    ws = tmp_path / "work" / "runs" / "memor-1414f72-evidence-1" / REPO.name
+    assert ws.is_dir()  # or the scan below passes by finding nothing
     assert not any("0e102a2" in p.read_text(errors="ignore")
                    for p in ws.rglob("*.json")), "evidence must not be in the workspace"

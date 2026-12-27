@@ -217,7 +217,7 @@ def test_run_one_end_to_end_with_a_stand_in_cli(task, tmp_path, monkeypatch):
     seen = json.loads(log.read_text())
     run_dir = tmp_path / "work" / "runs" / f"{task['id']}-bare-1"
     assert seen["home"] == str(run_dir / "home")
-    assert seen["cwd"] == str(run_dir / "memor-ai")
+    assert seen["cwd"] == str(run_dir / REPO.name)
     assert seen["argv"][1] == prompt_for(task)
     assert r.error is None and r.ok and r.resolved
     assert r.outside_edits == ["tests/test_mine.py"]
