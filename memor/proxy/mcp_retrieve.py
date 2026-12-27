@@ -84,7 +84,8 @@ def recall_memories(query: str, *, project: str = "", k: int = 5,
             from memor.project import resolve_project
             project = resolve_project(os.getcwd())
 
-        result = recall(query, project, resolved, embedder=_embedder(False), k=k)
+        result = recall(query, project, resolved, embedder=_embedder(False), k=k,
+                        rerank=True)
         _log(resolved, project, query, result, agent,
              (_time.perf_counter() - started) * 1000)
         # A miss still returns formatted text (memor's own status line), so the

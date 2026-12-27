@@ -133,6 +133,16 @@ def setup_model():
         typer.echo(f"Download failed: {e}")
         typer.echo("Check your internet connection and try again: memor setup-model")
         raise typer.Exit(1)
+    from memor.retrieve import rerank
+
+    if rerank.available():
+        typer.echo("Downloading reranking model...")
+        try:
+            rerank.load()
+            typer.echo(f"Model ready: {rerank.MODEL}")
+        except Exception as e:
+            typer.echo(f"Download failed: {e}")
+            raise typer.Exit(1)
 
 
 @app.command("ingest-cc")
@@ -409,8 +419,15 @@ def eval_longmemeval(
     n: int = typer.Option(36, help="Number of questions (stratified across all 6 types)"),
     k: int = typer.Option(8, help="Turns retrieved per question"),
     data: str = typer.Option(None, help="Path to longmemeval_s_cleaned.json"),
+    rerank: bool = typer.Option(False, help="Rerank, as memor_recall does"),
 ):
     """Score retrieval on LongMemEval against published ground truth (no LLM, no cost)."""
+    if rerank:
+        from memor.retrieve import rerank as reranker
+
+        if not reranker.available():
+            typer.echo('Reranking needs an extra: pip install "memor-cli[rerank]"', err=True)
+            raise typer.Exit(1)
     from memor.eval.longmemeval import DEFAULT_DATA, format_result, run
 
     path = Path(data) if data else DEFAULT_DATA
@@ -424,7 +441,7 @@ def eval_longmemeval(
             err=True)
         raise typer.Exit(1)
     typer.echo(f"Scoring {n} questions from {path.name} ...")
-    typer.echo(format_result(run(n=n, k=k, data_path=path)))
+    typer.echo(format_result(run(n=n, k=k, data_path=path, rerank=rerank)))
 
 
 @app.command("eval-proxy")

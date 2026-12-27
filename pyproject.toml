@@ -65,6 +65,9 @@ dependencies = [
 api-embed = ["openai>=1.0"]
 anthropic = ["anthropic>=0.40"]
 llm = ["llama-cpp-python>=0.3.0"]
+# Reads recall's candidates against the question before returning them, for
+# searches an agent asks for. The model is downloaded on first use.
+rerank = ["onnxruntime>=1.17", "tokenizers>=0.15", "huggingface-hub>=0.20"]
 # Multi-language code skeletonization (Go, TypeScript, TSX, JavaScript, Rust).
 # ~4.8 MB. Python needs no extra — it uses the stdlib ast. Without this,
 # non-Python payloads pass through uncompressed.

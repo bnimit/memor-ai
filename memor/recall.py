@@ -1,4 +1,5 @@
 from __future__ import annotations
+import dataclasses
 import os
 import re
 import time
@@ -227,12 +228,23 @@ def render_context(hits: list, project: str, status: str,
     return "\n".join(lines), tokens, top_score, msg
 
 
+def _best_of(ranked: list, k: int) -> list:
+    """The first ``k``, keeping the share recall reserves for distilled memories."""
+    from memor.retrieve.retriever import select_with_memory_lane
+
+    placed = [dataclasses.replace(h, score=-i) for i, h in enumerate(ranked)]
+    return [ranked[-int(h.score)] for h in select_with_memory_lane(placed, k)]
+
+
 def recall(query: str, project: str, db_path: str, *,
            embedder=None, k: int = 8, threshold: float = 0.3,
            max_tokens: int = DEFAULT_MAX_TOKENS,
            min_similarity: float = DEFAULT_MIN_SIMILARITY,
            exclude_ids: set[str] | None = None,
-           session_id: str = "") -> RecallResult:
+           session_id: str = "", rerank: bool = False) -> RecallResult:
+    """``rerank`` reads a wider set of candidates against the query with a
+    cross-encoder. It takes about a second, so the per-prompt hook leaves it
+    off."""
     t0 = time.perf_counter()
 
     _use_keys = os.environ.get("MEMOR_LLM_DISTILL", "0").lower() in ("1", "true", "yes")
@@ -260,7 +272,9 @@ def recall(query: str, project: str, db_path: str, *,
         embedder = LocalEmbedder()
 
     store = SqliteStore(db_path, dim=embedder.dim)
-    retriever = Retriever(store, embedder, k=k, min_similarity=min_similarity,
+    from memor.retrieve import rerank as reranker
+    rerank = rerank and reranker.available()
+    retriever = Retriever(store, embedder, k=max(k, reranker.CANDIDATES) if rerank else k, min_similarity=min_similarity,
                           use_keys=_use_keys)
     # Exclusions travel in the scope, so the store drops them before the top k
     # is taken. Filtering the retriever's output instead, as this once did,
@@ -276,6 +290,8 @@ def recall(query: str, project: str, db_path: str, *,
     # exist, and cap hit count. Default profile is a no-op pass-through.
     from memor.recall_policy import apply_recall_policy
     hits, _policy_meta = apply_recall_policy(hits, threshold=threshold)
+    if rerank:
+        hits = _best_of(reranker.rerank(query, hits), k)
     hits = apply_budget(hits, max_tokens, _inject_mode, query)
     status = _detect_status(store, project, len(hits)) if hits else "no_hits"
     formatted, tokens, top_score, msg = render_context(hits, project, status, _inject_mode, query)
