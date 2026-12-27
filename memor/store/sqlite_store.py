@@ -135,21 +135,8 @@ class SqliteStore:
     _DF_CACHE_MAX = 2000
 
     def __init__(self, path: str, dim: int):
-        self.dim = dim
-        self._df_cache: dict[str, int] = {}
-        self._corpus_size_cache: int | None = None
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        # The daemon ingests continuously against this same file while the proxy
-        # writes to it from the request path. Python's 5s default was not enough
-        # under real load — 356 "database is locked" errors in one session, each
-        # of which discarded a completed compression.
-        self.db = sqlite3.connect(path, check_same_thread=False, timeout=30.0)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA busy_timeout=30000")
-        self.db.row_factory = sqlite3.Row
-        self.db.enable_load_extension(True)
-        sqlite_vec.load(self.db)
-        self.db.enable_load_extension(False)
+        self._connect(path, dim)
         self._init_schema()
         self._check_dim(dim)
         self._migrate_fts()
@@ -167,6 +154,35 @@ class SqliteStore:
         self._migrate_repair_impossible_counts()
         self._migrate_key_vectors()
         self._migrate_disputes_and_validity()
+
+    def _connect(self, path: str, dim: int) -> None:
+        self.path = path
+        self.dim = dim
+        self._df_cache: dict[str, int] = {}
+        self._corpus_size_cache: int | None = None
+        # The daemon ingests continuously against this same file while the proxy
+        # writes to it from the request path. Python's 5s default was not enough
+        # under real load — 356 "database is locked" errors in one session, each
+        # of which discarded a completed compression.
+        self.db = sqlite3.connect(path, check_same_thread=False, timeout=30.0)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA busy_timeout=30000")
+        self.db.row_factory = sqlite3.Row
+        self.db.enable_load_extension(True)
+        sqlite_vec.load(self.db)
+        self.db.enable_load_extension(False)
+
+    def another_connection(self) -> "SqliteStore":
+        """The same store over a connection of its own, for use on another thread.
+
+        One connection shared between threads is not isolated: a query on one
+        can reset a cursor another is still reading, which ends in an error or
+        in the wrong rows. The schema is already in place, so this skips the
+        migrations and costs only the open.
+        """
+        other = object.__new__(type(self))
+        other._connect(self.path, self.dim)
+        return other
 
     def _init_schema(self):
         self.db.executescript(f"""

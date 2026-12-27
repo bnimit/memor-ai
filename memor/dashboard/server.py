@@ -21,13 +21,27 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     app = FastAPI(title="Memor Dashboard")
     _db_path = db_path
-    _cached_store: SqliteStore | None = None
+    _first_store: SqliteStore | None = None
+    _store_lock = threading.Lock()
+    _per_thread = threading.local()
 
     def _store() -> SqliteStore:
-        nonlocal _cached_store
-        if _cached_store is None:
-            _cached_store = SqliteStore(_db_path, dim=_get_dim(_db_path))
-        return _cached_store
+        """This thread's own connection to the store.
+
+        Endpoints run on worker threads and the page calls a dozen at once. On
+        one shared connection a second open tab made some of them fail and
+        others answer 200 with the wrong rows. The first caller opens the store
+        and migrates it while the rest wait; every thread then reads through a
+        connection of its own, closed when the thread ends.
+        """
+        nonlocal _first_store
+        store = getattr(_per_thread, "store", None)
+        if store is None:
+            with _store_lock:
+                if _first_store is None:
+                    _first_store = SqliteStore(_db_path, dim=_get_dim(_db_path))
+            store = _per_thread.store = _first_store.another_connection()
+        return store
 
     # Three endpoints need the same parse of ~2,300 transcripts, and the page
     # loads them at once. Each held its own cache, so a cold dashboard paid for

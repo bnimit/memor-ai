@@ -60,6 +60,11 @@ is written down in `DESIGN.md`.
   and prints a node's text when it is tapped or reached with the arrow keys.
 - A project distilled for the first time was missing from the provenance list
   until the page was reloaded.
+- **With two tabs open, figures could be wrong.** Every request shared one
+  database connection across threads, so a second page load made some endpoints
+  fail and others return another query's rows as if nothing had happened. Each
+  thread now reads through its own connection, and simultaneous first requests
+  no longer each run the migrations.
 - A stopped service was announced as "Getting Started". It now reads "Needs
   attention".
 
