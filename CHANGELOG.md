@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### The dashboard, redesigned
+
+A Swiss, minimal page: one typeface, one grid, no cards, and one colour. Green
+now only ever means memor did its job, a token kept out of a prompt or a memory
+found. The system is written down in `DESIGN.md`.
+
+**Changed**
+
+- **Savings are drawn to scale.** The overview leads with the lifetime figure
+  and a full-width bar showing what was saved against what was still sent.
+- **Navigation is a text rail**, with agents listed by name instead of by
+  colour. On phones it becomes a sticky, scrollable row.
+- **The page follows the system's light or dark setting.**
+- **The page no longer contacts Google Fonts.** The typeface ships with the
+  package, so nothing on the dashboard leaves the machine. A test holds that.
+- **Tables sort and filter from the keyboard**, and status is shown by shape as
+  well as colour.
+
+**Fixed**
+
+- Choosing a period on Measurement hid the cross-tool section.
+- Resizing the window on Measurement or Provenance requested an agent page that
+  does not exist.
+- The 30-second refresh on Provenance reset the chosen project and the zoom,
+  and zoom and pan stopped working after switching project.
+- When the server stopped, the page replaced real figures with "No savings
+  measured yet". It now keeps the last figures and says the server is not
+  responding.
+- The daily table unrolled every day ever recorded. It now shows eight rows and
+  a button for the rest.
+- A stopped service was announced as "Getting Started". It now reads "Needs
+  attention".
+
 ## [0.17.0] - 2026-12-15
 
 ### Retrieval answers within scope, and distillation follows corrections

@@ -668,7 +668,7 @@ This means your coding habits and preferences follow you into new projects from 
 memor dashboard
 ```
 
-Trading-desk style UI with an **Overview** plus per-agent panes (Claude, Cursor, Codex, Copilot, Kimi, Goose):
+A minimal page that draws every saving to scale, with an **Overview** plus per-agent pages (Claude, Cursor, Codex, Copilot, Kimi, Goose, jcode). It follows your system's light or dark setting and requests nothing from any other host:
 
 - **Overview.** Status chips (proxy / hook / daemon, plus which agents are actually *reading* memory and how long any has been silent), lifetime tokens saved with a dollar estimate priced per model, the 30-day savings curve, savings by day / week / month with averages, and savings by model
 - **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in). Models memor has no price for use the flat rate you set on the Overview; add or correct rates in `~/.memor/config.json`:
@@ -678,7 +678,7 @@ Trading-desk style UI with an **Overview** plus per-agent panes (Claude, Cursor,
   ```
 
   The figure is an estimate, not an invoice: Bedrock, Vertex and Foundry price differently, most resends of a saved token are cache reads (shown as the lower bound), and on a subscription plan saved tokens are headroom, not a lower bill. Savings recorded before models were tracked carry none and are priced at the flat rate.
-- **Agent desks.** Click a tab (or a desk tile) for that environment’s hit rate, latency, proxy savings %, recall volume chart, savings curve, and filtered recalls
+- **Agent pages.** Choose an agent in the left rail for that environment’s hit rate, latency, proxy savings %, recall volume chart, savings curve, and filtered recalls
 - **Proxy savings by agent.** Every agent routed through the proxy
 
 ---

@@ -103,7 +103,7 @@ def test_dashboard_html_has_desk_tabs(tmp_path):
     assert "cum-saved-lifetime" in html
     assert "hero-subtitle" in html
     assert "hero-recall-pill" in html
-    assert "badge-cursor" in html
+    assert "cursor: 'Cursor'" in html
     # The Cursor wire MITM was removed — no chip, colour, or label may survive.
     assert "cursor-wire" not in html
     assert "cursor_wire" not in html

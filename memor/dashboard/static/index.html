@@ -3,607 +3,535 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
 <title>Memor Dashboard</title>
+<link rel="preload" href="static/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  /* The design system is documented in DESIGN.md. In short: one typeface, one
+     grid, no cards, and one colour. Green is only ever a mark meaning "memor
+     did its job": a token kept out of a prompt, a memory found. */
+  @font-face {
+    font-family: 'Hanken Grotesk';
+    src: url('static/fonts/hanken-grotesk-latin.woff2') format('woff2');
+    font-weight: 100 900; font-style: normal; font-display: swap;
+  }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
 
   :root {
-    --bg: #0c0e12;
-    --bg-elev: #12151c;
-    --surface: #161a22;
-    --surface2: #1c212b;
-    --surface3: #242a36;
-    --border: #2a3140;
-    --border-light: #222833;
-    --text: #e8e6e1;
-    --text-secondary: #a8a29a;
-    --text-muted: #6d655c;
-    --accent: #e89320;
-    --accent-dim: rgba(232,147,32,0.14);
-    --ok: #2fd67b;
-    --ok-dim: rgba(47,214,123,0.12);
-    --saved: #7aa06d;
-    --hero-paper: rgba(196, 160, 110, 0.14);
-    --warn: #e89320;
-    --warn-dim: rgba(232,147,32,0.12);
-    --error: #e85454;
-    --neutral: #6d655c;
-    --neutral-dim: rgba(109,101,92,0.15);
-    --radius: 10px;
-    --radius-sm: 6px;
-    --font: 'DM Sans', system-ui, sans-serif;
-    --mono: 'IBM Plex Mono', ui-monospace, monospace;
-    --claude: #e89320; --codex: #2fd67b; --copilot: #64a0ff;
-    --cursor: #c084fc; --kimi: #ff8c5a; --goose: #50c8b4; --jcode: #f2b705;
+    color-scheme: light;
+    --ground: #ffffff;
+    --field: #f3f3f3;
+    --track: #d6d6d6;
+    --rule: #dedede;
+    --ink: #111111;
+    --ink-2: #474747;
+    --ink-3: #696969;
+    --saved: #00803f;
+    --saved-wash: rgba(0, 128, 63, 0.1);
+    --warn: #8f5200;
+    --warn-mark: #cc7700;
+    --warn-field: #fff1d6;
+    --error: #bf2a1c;
+
+    --font: 'Hanken Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    --t-note: 0.75rem;
+    --t-data: 0.8125rem;
+    --t-body: 0.875rem;
+    --t-lead: 1rem;
+    --t-head: 1.125rem;
+    --t-figure: 1.75rem;
+    --t-title: 2rem;
+    --t-hero: 6rem;
+
+    --gap: 24px;
+    --edge: 40px;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --ground: #121212;
+      --field: #1f1f1f;
+      --track: #454545;
+      --rule: #303030;
+      --ink: #f4f4f4;
+      --ink-2: #c4c4c4;
+      --ink-3: #999999;
+      --saved: #35c778;
+      --saved-wash: rgba(53, 199, 120, 0.14);
+      --warn: #f2b04e;
+      --warn-mark: #f2a02e;
+      --warn-field: #33260f;
+      --error: #ff8070;
+    }
   }
 
-  /* Savings-first Overview hero */
-  .savings-hero {
-    position: relative;
-    padding: 28px 24px 20px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    overflow: hidden;
-    margin-bottom: 16px;
-  }
-  .savings-hero::before {
-    content: "";
-    position: absolute;
-    inset: -20% 10% auto;
-    height: 70%;
-    background: radial-gradient(ellipse at center, var(--hero-paper), transparent 68%);
-    pointer-events: none;
-  }
-  .savings-hero-inner { position: relative; z-index: 1; }
-  .savings-hero-label {
-    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
-    text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;
-  }
-  .savings-hero-row {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 16px; flex-wrap: wrap;
-  }
-  .savings-hero-main { min-width: 0; flex: 1; }
-  #cum-saved-big, .hero-tokens {
-    font-family: var(--mono);
-    font-size: clamp(2.4rem, 5vw, 3.4rem);
-    font-weight: 600; line-height: 1.1;
-    color: var(--saved); letter-spacing: -0.03em;
-  }
-  #hero-subtitle {
-    margin-top: 10px; color: var(--text-secondary); font-size: 14px;
-  }
-  #hero-dollar {
-    margin-top: 6px; color: var(--text-muted); font-size: 13px;
-    font-family: var(--mono);
-  }
-  #hero-dollar[hidden] { display: none !important; }
-  #hero-rate-btn, #hero-rate-input {
-    font: inherit; font-family: var(--mono); color: var(--text-secondary);
-    background: transparent; border: 1px dashed var(--border); border-radius: 4px;
-    padding: 0 4px; cursor: pointer;
-  }
-  #hero-rate-input {
-    width: 4.5rem; border-style: solid; color: var(--text); cursor: text;
-  }
-  #hero-footnote {
-    margin-top: 14px; max-width: 72ch;
-    font-size: 11px; color: var(--text-muted); line-height: 1.45;
-  }
-  #hero-recall-pill {
-    flex: 0 0 auto;
-    align-self: flex-start;
-    margin-top: 4px;
-    appearance: none;
-    border: 1px solid rgba(232,147,32,0.45);
-    background: var(--warn-dim);
-    color: var(--text-secondary);
-    font: 500 12px var(--font);
-    padding: 8px 12px; border-radius: 999px;
-    cursor: pointer; white-space: nowrap;
-  }
-  #hero-recall-pill.kind-saves {
-    border-color: rgba(122,160,109,0.5); background: var(--ok-dim); color: var(--saved);
-  }
-  #hero-recall-pill.kind-costs,
-  #hero-recall-pill.kind-none {
-    border-color: rgba(232,147,32,0.45);
-  }
-  .savings-hero-chart { margin-top: 8px; }
-  .savings-hero-chart .chart-panel {
-    background: transparent; border: none; padding: 0;
-  }
-  .savings-hero-chart .chart-canvas.tall { height: 160px; }
-  .savings-breakdown {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 16px; margin-top: 16px; align-items: start;
-  }
-  .savings-breakdown[hidden] { display: none !important; }
-  @media (max-width: 900px) { .savings-breakdown { grid-template-columns: minmax(0, 1fr); } }
-  .savings-breakdown .chart-head { flex-wrap: wrap; align-items: center; }
-  .sb-tabs { display: flex; gap: 6px; }
-  .sb-tab {
-    background: var(--surface2); color: var(--text-muted); border: 1px solid var(--border);
-    border-radius: 6px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: inherit;
-  }
-  .sb-tab[aria-selected="true"] { color: var(--text); border-color: var(--text-muted); }
-  .sb-stats {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 8px; margin: 12px 0;
-  }
-  .sb-stat {
-    background: var(--bg-elev); border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0;
-  }
-  .sb-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
-  .sb-stat-value { font-family: var(--mono); font-size: 16px; font-weight: 600; margin-top: 4px; }
-  .sb-stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-  .sb-scroll { max-height: 360px; overflow: auto; }
-  .sb-table { width: 100%; }
-  .sb-table th, .sb-table td { padding: 8px 10px; white-space: nowrap; }
-  .sb-table th.num, .sb-table td.num { text-align: right; font-family: var(--mono); }
-  .sb-table td.model { font-family: var(--mono); font-size: 12px; }
-  .sb-table td.dim { color: var(--text-muted); }
-
+  html { scrollbar-color: var(--track) transparent; }
   body {
-    font-family: var(--font);
-    background:
-      radial-gradient(1200px 500px at 10% -10%, rgba(232,147,32,0.07), transparent 55%),
-      radial-gradient(900px 400px at 90% 0%, rgba(47,214,123,0.05), transparent 50%),
-      var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
+    font-family: var(--font); font-size: var(--t-body); line-height: 1.5;
+    color: var(--ink); background: var(--ground);
+    min-height: 100vh; -webkit-font-smoothing: antialiased;
+    text-underline-offset: 0.2em;
   }
+  ::selection { background: var(--saved); color: var(--ground); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+  h1 { font-size: var(--t-title); line-height: 1.1; letter-spacing: -0.025em; }
+  h2 { font-size: var(--t-head); line-height: 1.25; letter-spacing: -0.01em; }
+  h3 { font-size: var(--t-body); line-height: 1.4; }
+  button, select, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: left; }
+  code { font-family: var(--code); font-size: 0.92em; }
+  svg text { font-family: var(--font); font-variant-numeric: tabular-nums; }
 
-  .mono { font-family: var(--mono); font-size: 12px; }
-  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .container { max-width: 1280px; margin: 0 auto; padding: 0 24px 40px; }
-
-  /* Topbar */
-  .topbar {
-    background: rgba(18,21,28,0.92);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border);
-    height: 52px;
-    position: sticky; top: 0; z-index: 50;
+  /* ── Frame ─────────────────────────────────────────────── */
+  .frame {
+    display: grid; grid-template-columns: 216px minmax(0, 1fr);
+    max-width: 1560px;
   }
-  .topbar-inner {
-    max-width: 1280px; margin: 0 auto; height: 100%; padding: 0 24px;
-    display: flex; align-items: center; gap: 16px;
+  .rail {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 32px 16px 28px var(--edge);
+    display: flex; flex-direction: column;
   }
   .brand {
-    font-weight: 700; font-size: 17px; letter-spacing: -0.4px;
+    font-size: 1.375rem; font-weight: 700; line-height: 1;
+    letter-spacing: -0.035em; margin-bottom: 44px;
   }
-  .brand .accent { color: var(--accent); }
-  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
-  .topbar-time {
-    font-size: 12px; color: var(--text-muted);
-    display: flex; align-items: center; gap: 6px;
-  }
-  .refresh-dot {
-    width: 6px; height: 6px; border-radius: 50%; background: var(--ok);
-    animation: pulse 2s ease infinite;
-  }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-
-  /* Agent desk tabs */
-  .desk-tabs {
-    display: flex; gap: 4px; flex-wrap: wrap;
-    padding: 18px 0 8px; border-bottom: 1px solid var(--border-light);
-    margin-bottom: 20px;
-  }
+  .brand .accent { color: var(--saved); }
+  .desk-tabs { display: flex; flex-direction: column; }
+  .nav-group { font-size: var(--t-note); color: var(--ink-3); margin: 24px 0 4px; }
   .desk-tab {
-    appearance: none; border: 1px solid transparent; background: transparent;
-    color: var(--text-muted); font: 500 13px var(--font);
-    padding: 8px 14px; border-radius: 999px; cursor: pointer;
-    transition: color .15s, background .15s, border-color .15s;
+    position: relative; padding: 5px 0; min-height: 32px;
+    font-size: var(--t-body); color: var(--ink-2);
+    transition: color 150ms var(--ease);
   }
-  .desk-tab:hover { color: var(--text); background: var(--surface); }
-  .desk-tab.active {
-    color: var(--text); background: var(--surface2);
-    border-color: var(--border);
+  .desk-tab:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; }
+  .desk-tab[aria-current] { color: var(--ink); font-weight: 700; text-decoration: none; }
+  .desk-tab[aria-current]::before {
+    content: ''; position: absolute; left: calc(var(--edge) * -1); top: 50%;
+    width: calc(var(--edge) - 12px); height: 2px; margin-top: -1px; background: var(--ink);
   }
-  .desk-tab .tab-dot {
-    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-    margin-right: 7px; vertical-align: middle;
+  .rail-foot {
+    margin-top: auto; padding-top: 24px;
+    font-size: var(--t-note); line-height: 1.6; color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
+  .rail-foot .down { color: var(--error); font-weight: 600; }
 
+  .container { padding: 32px var(--edge) 96px; min-width: 0; }
   .pane { display: none; }
   .pane.active { display: block; }
 
+  /* ── Attention banner ──────────────────────────────────── */
   .banner {
-    background: var(--accent-dim); border: 1px solid rgba(232,147,32,0.25);
-    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px;
-    display: none; align-items: flex-start; gap: 10px;
+    display: none; gap: 4px var(--gap); flex-wrap: wrap; align-items: baseline;
+    background: var(--warn-field); padding: 14px 16px; margin-bottom: 32px;
   }
-  .banner h3 { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
-  .banner p { font-size: 12px; color: var(--text-muted); }
-  .banner code {
-    font-family: var(--mono); background: var(--surface2);
-    border-radius: 4px; padding: 1px 6px; font-size: 11px; color: var(--accent);
-  }
+  .banner strong { flex: 0 0 auto; }
+  .banner p { flex: 1 1 32ch; max-width: 90ch; }
+  .banner code { font-weight: 600; }
 
-  .section-label {
-    font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 12px;
-    display: flex; align-items: center; gap: 8px;
+  /* ── Marks: state is a shape as well as a colour ───────── */
+  .led, .badge::before, .key::before {
+    content: ''; display: inline-block; flex: none; width: 8px; height: 8px;
+    margin-right: 8px; border: 1.5px solid var(--ink-3); background: transparent;
   }
-  .section-label .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
-  section { margin-bottom: 22px; }
+  .led.on, .badge-ok::before, .key-saved::before { background: var(--saved); border-color: var(--saved); }
+  .led.warn, .badge-extractive::before {
+    border-color: var(--warn-mark);
+    background: linear-gradient(135deg, var(--warn-mark) 50%, transparent 50%);
+  }
+  .badge { white-space: nowrap; }
+  .badge-global::before { display: none; }
+  .badge-global { font-weight: 600; }
+  .key-rest::before { background: var(--track); border-color: var(--track); }
+  .key-round::before { border-radius: 50%; }
+  .key-retired::before { border-color: var(--warn-mark); border-radius: 50%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--t-note); color: var(--ink-2); }
 
-  /* Status chips */
+  /* ── Status line ───────────────────────────────────────── */
   .status-row {
-    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px var(--gap);
+    margin-bottom: 56px;
   }
-  .chip {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 999px; padding: 6px 12px; font-size: 12px; color: var(--text-secondary);
-  }
-  .chip strong { color: var(--text); font-weight: 600; }
-  .chip .led {
-    width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted);
-  }
-  .chip .led.on { background: var(--ok); box-shadow: 0 0 8px rgba(47,214,123,0.45); }
+  .status-row > div { grid-column: span 2; }
+  .status-row > .status-agents { grid-column: span 6; }
+  .status-row dt { font-size: var(--t-note); color: var(--ink-3); }
+  .status-row dd { font-weight: 600; }
 
-  /* KPI strip */
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
+  /* ── Hero ──────────────────────────────────────────────── */
+  .savings-hero-row {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px var(--gap);
+    align-items: start;
   }
-  @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-  .kpi {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px 16px 14px;
-    position: relative;
-    overflow: hidden;
+  .savings-hero-main { grid-column: span 6; }
+  .savings-hero-facts { grid-column: 7 / -1; padding-top: 7px; }
+  .hero-tokens {
+    font-size: var(--t-hero); font-weight: 600; line-height: 0.95;
+    letter-spacing: -0.04em; margin: 12px 0 0 -0.02em;
   }
-  .kpi::after {
-    content: ''; position: absolute; inset: auto 0 0 0; height: 2px;
-    background: linear-gradient(90deg, transparent, var(--kpi-accent, var(--accent)), transparent);
-    opacity: 0.55;
+  .hero-tokens.empty { color: var(--track); }
+  #hero-dollar { font-size: var(--t-lead); }
+  #cum-saved-lifetime { margin-top: 8px; color: var(--ink-2); }
+  #hero-footnote { margin-top: 8px; max-width: 70ch; color: var(--ink-3); font-size: var(--t-data); }
+  #hero-rate-btn, #hero-rate-input {
+    border-bottom: 1px solid var(--ink-3); line-height: 1.3; padding: 0 2px;
   }
-  .kpi-label {
-    font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px;
+  #hero-rate-btn:hover { border-bottom-color: var(--ink); background: var(--field); }
+  #hero-rate-input {
+    width: 4.5rem; background: var(--field); border-width: 0 0 1px; border-color: var(--ink); border-style: solid;
   }
-  .kpi-value {
-    font-family: var(--mono); font-size: 26px; font-weight: 600;
-    letter-spacing: -0.6px; line-height: 1.1;
+  .text-btn {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
+    font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px;
+    text-decoration-color: var(--ink-3);
   }
-  .kpi-value.pnl { color: var(--ok); }
-  .kpi-sub { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+  .text-btn:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+  .text-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.75; fill: none; }
+  #hero-recall-pill { margin-top: 12px; }
 
-  /* Chart panels */
-  .chart-panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px 18px 12px;
+  /* ── To scale: the one signature. A saving is always drawn as its true
+        share of what would have been sent. ──────────────────────────── */
+  .scale { margin-top: 40px; }
+  .scale-head, .scale-ends { display: flex; justify-content: space-between; gap: 4px var(--gap); flex-wrap: wrap; }
+  .scale-head { margin-bottom: 10px; }
+  .scale-head > :last-child { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .scale-bar { display: flex; gap: 2px; height: 56px; }
+  .scale-bar i { display: block; min-width: 0; background: var(--track); transition: flex-grow 250ms var(--ease); }
+  .scale-bar i:first-child { background: var(--saved); }
+  .scale-ends { margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .scale-ends > :last-child { color: var(--ink-2); }
+  .scale.slim { margin: 16px 0 20px; max-width: 760px; }
+  .scale.slim .scale-bar { height: 16px; }
+
+  .meter {
+    display: grid; width: 100%; padding: 10px 0; align-items: center;
+    grid-template-columns: minmax(96px, 2fr) minmax(80px, 4fr) minmax(88px, 1.2fr) minmax(0, 5fr);
+    gap: 2px var(--gap); border-bottom: 1px solid var(--rule); font-size: var(--t-data);
   }
-  .chart-head {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 12px; margin-bottom: 8px;
+  .meter:first-child { border-top: 1px solid var(--ink); }
+  .meter .name { font-weight: 600; }
+  .meter .bar { height: 8px; background: var(--track); }
+  .meter .bar i { display: block; height: 100%; background: var(--saved); }
+  .meter .bar.none { background: none; border-top: 1px solid var(--rule); height: 0; }
+  .meter .val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .meter .val.muted { color: var(--ink-3); font-weight: 400; }
+  .meter .sub { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  button.meter:hover { background: var(--field); }
+  button.meter:hover .name { text-decoration: underline; }
+
+  /* ── Sections: heading column, evidence column ─────────── */
+  .row {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px var(--gap);
+    margin-top: 72px; align-items: start;
   }
-  .chart-title { font-size: 13px; font-weight: 600; }
-  .chart-meta { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
-  .rw-body { padding: 4px 2px 2px; }
-  .rw-detail { font-size: 13px; color: var(--text-dim); line-height: 1.6; }
-  .rw-strata { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
-  .rw-cell { font-family: var(--mono); font-size: 11px; padding: 6px 9px;
-             border: 1px solid var(--border); border-radius: 6px; min-width: 92px; }
-  .rw-cell .k { color: var(--text-muted); display: block; font-size: 10px; }
-  .rw-cell .v { font-size: 13px; }
-  .rw-cell.pos .v { color: var(--ok); }
-  .rw-cell.neg .v { color: var(--warn); }
-  .rw-cell.na .v { color: var(--text-muted); }
-  .rw-note { font-size: 11px; color: var(--text-muted); margin-top: 10px;
-             line-height: 1.5; border-top: 1px solid var(--border); padding-top: 8px; }
-  .rw-verdict-null { color: var(--text-dim); }
-  .rw-verdict-good { color: var(--ok); }
+  .row > header { grid-column: span 3; }
+  .row > .body { grid-column: span 9; min-width: 0; }
+  .row.wide { row-gap: 0; }
+  .row.wide > header, .row.wide > .body { grid-column: 1 / -1; }
+  .row.wide > header { margin-bottom: 14px; }
+  .row > header .note { margin-top: 6px; }
+  .pane > .row:first-of-type { margin-top: 48px; }
+  .note { font-size: var(--t-data); color: var(--ink-3); max-width: 70ch; text-wrap: pretty; }
+  .note.after { margin-top: 14px; }
+  .lede { margin-top: 10px; max-width: 65ch; color: var(--ink-2); text-wrap: pretty; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px var(--gap); flex-wrap: wrap; margin-bottom: 12px; }
+  .verdict { font-size: var(--t-figure); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
+  .chart-big.verdict { margin-bottom: 8px; }
+  .rw-verdict-null { color: var(--ink-2); }
+  .rw-verdict-good, .pos { color: var(--saved); }
   .rw-verdict-bad { color: var(--warn); }
-  .chart-big {
-    font-family: var(--mono); font-size: 22px; font-weight: 600;
-    color: var(--ok); margin-bottom: 4px;
-  }
-  .chart-canvas { width: 100%; height: 160px; position: relative; }
-  .chart-canvas.tall { height: 200px; }
-  .chart-grid-2 {
-    display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px;
-  }
-  @media (max-width: 900px) { .chart-grid-2 { grid-template-columns: 1fr; } }
+  .rw-detail { max-width: 78ch; }
+  .rw-detail + .rw-detail { margin-top: 6px; }
+  .rw-strata { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px var(--gap); margin-top: 20px; }
+  .rw-strata:empty { display: none; }
+  .rw-cell { border-top: 1px solid var(--ink); padding-top: 6px; }
+  .rw-cell .k { display: block; font-size: var(--t-note); color: var(--ink-3); }
+  .rw-cell .v { font-size: var(--t-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rw-cell.neg .v { color: var(--warn); }
+  .rw-cell.na .v { color: var(--ink-3); font-weight: 400; }
+  .rw-cell .b { display: block; height: 8px; margin-top: 4px; background: var(--ink); }
 
-  .bar-chart {
-    display: flex; align-items: flex-end; gap: 3px;
-    height: 140px; padding-top: 8px; overflow-x: auto;
-    overflow-y: hidden;
-    position: relative;
-  }
-  .bar-group {
-    flex: 1; min-width: 14px; height: 100%;
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    gap: 4px; cursor: default;
-  }
-  .bar-group:hover .bar-stack { outline: 1px solid rgba(232,147,32,0.45); outline-offset: 1px; }
-  .bar-stack { width: 100%; display: flex; flex-direction: column-reverse; gap: 1px; }
-  .bar-cell { width: 100%; height: 4px; border-radius: 1px; }
-  .bar-cell-hit { background: var(--accent); }
-  .bar-cell-miss { background: var(--surface3); }
-  .bar-label { font-size: 9px; color: var(--text-muted); font-family: var(--mono); flex-shrink: 0; }
+  /* ── Figures ───────────────────────────────────────────── */
+  .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px var(--gap); }
+  .figures.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fig { border-top: 1px solid var(--ink); padding-top: 8px; min-width: 0; }
+  .fig-label { font-size: var(--t-data); color: var(--ink-2); }
+  .fig-value { font-size: var(--t-figure); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+  .fig-sub { font-size: var(--t-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .figures.small { margin-bottom: 24px; }
+  .figures.small .fig { border-top: 0; padding-top: 0; }
+  .figures.small .fig-value { font-size: var(--t-head); letter-spacing: -0.01em; }
+
+  /* ── Charts ────────────────────────────────────────────── */
+  .chart-canvas { position: relative; width: 100%; height: 176px; }
+  .chart-canvas.tall { height: 208px; }
+  .chart-canvas.short { height: 96px; }
+  .chart-canvas svg { display: block; }
   .chart-float-tip {
-    display: none; position: fixed; z-index: 100;
-    background: var(--surface3); border: 1px solid var(--border);
-    border-radius: 6px; padding: 6px 10px; font-size: 11px; color: var(--text);
-    pointer-events: none; white-space: nowrap;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    display: none; position: fixed; z-index: 100; pointer-events: none;
+    background: var(--ink); color: var(--ground); padding: 6px 10px;
+    font-size: var(--t-note); line-height: 1.45; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
+  .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px calc(var(--gap) * 2); }
 
-  .legend { display: flex; gap: 12px; font-size: 11px; color: var(--text-muted); }
-  .legend-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+  /* ── Segmented period switch ───────────────────────────── */
+  .seg { display: inline-flex; gap: 16px; }
+  .seg button {
+    min-height: 28px; font-size: var(--t-data); color: var(--ink-3);
+    border-bottom: 2px solid transparent; transition: color 150ms var(--ease);
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 
-  /* Tables */
-  .table-card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); overflow: hidden;
-  }
-  .table-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 16px; border-bottom: 1px solid var(--border-light);
-  }
-  .table-title { font-size: 12px; font-weight: 600; color: var(--text-secondary);
-    display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
-  .table-title .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
-  table { width: 100%; border-collapse: collapse; }
+  /* ── Tables ────────────────────────────────────────────── */
+  .scroll-x { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--t-data); font-variant-numeric: tabular-nums; }
   th {
-    text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.08em; color: var(--text-muted); padding: 10px 14px;
-    border-bottom: 1px solid var(--border-light); background: var(--bg-elev);
+    text-align: left; vertical-align: bottom; font-weight: 400; color: var(--ink-3);
+    font-size: var(--t-note); line-height: 1.3; padding: 0 var(--gap) 6px 0;
+    border-bottom: 1px solid var(--ink); white-space: nowrap;
   }
-  th.sortable { cursor: pointer; }
-  th.sortable:hover { color: var(--text-secondary); }
-  td { padding: 10px 14px; border-bottom: 1px solid var(--border-light); font-size: 13px; }
-  tr:last-child td { border-bottom: none; }
-  .projects-body tr { cursor: pointer; }
-  .projects-body tr:hover, .projects-body tr.selected { background: var(--surface2); }
-  .filter-bar { display: flex; gap: 6px; }
-  .filter-pill {
-    background: var(--accent-dim); color: var(--accent); border-radius: 999px;
-    padding: 3px 10px; font-size: 11px; font-family: var(--mono);
-  }
-  .filter-pill button {
-    border: none; background: none; color: var(--accent); cursor: pointer; margin-left: 4px;
-  }
-
-  .badge {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px;
-  }
-  .badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-  .badge-ok { background: var(--ok-dim); color: var(--ok); }
-  .badge-extractive { background: var(--warn-dim); color: var(--warn); }
-  .badge-no_hits { background: var(--neutral-dim); color: var(--neutral); }
-  .badge-global { background: rgba(120,100,255,0.12); color: #a090ff; }
-  .badge-claude { background: var(--accent-dim); color: var(--claude); }
-  .badge-codex { background: rgba(47,214,123,0.12); color: var(--codex); }
-  .badge-copilot { background: rgba(100,160,255,0.12); color: var(--copilot); }
-  .badge-cursor { background: rgba(192,132,252,0.12); color: var(--cursor); }
-  .badge-kimi { background: rgba(255,140,90,0.12); color: var(--kimi); }
-  .badge-goose { background: rgba(80,200,180,0.12); color: var(--goose); }
-  .badge-jcode { background: rgba(242,183,5,0.12); color: var(--jcode); }
-
-  .quality-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; background: var(--surface3); min-width: 60px; }
-  .quality-fill { height: 100%; border-radius: 3px; }
-  .quality-fill-ok { background: var(--ok); }
-  .quality-fill-warn { background: var(--warn); }
+  td { padding: 8px var(--gap) 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th:last-child, td:last-child { padding-right: 0; }
+  th.num, td.num { text-align: right; white-space: nowrap; }
+  td.dim, .dim { color: var(--ink-3); }
+  td.strong { font-weight: 600; }
+  td .bar { display: block; height: 4px; margin-top: 5px; background: var(--saved); }
+  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+  .nowrap { white-space: nowrap; }
+  .sort { display: inline-flex; align-items: flex-end; gap: 4px; min-height: 24px; color: inherit; }
+  th.num .sort { flex-direction: row-reverse; }
+  .sort:hover, th[aria-sort] .sort { color: var(--ink); }
+  th[aria-sort] .sort { font-weight: 600; }
+  .sort svg { width: 8px; height: 12px; margin-bottom: 2px; fill: var(--ink-3); opacity: 0.55; }
+  th[aria-sort] .sort svg { fill: var(--ink); opacity: 1; }
+  th[aria-sort="ascending"] .sort .down, th[aria-sort="descending"] .sort .up { visibility: hidden; }
+  .projects-body tr:not(.show-all-row) { cursor: pointer; }
+  .projects-body tr:not(.show-all-row):hover { background: var(--field); }
+  .projects-body tr.selected td { font-weight: 600; }
+  .row-btn { font: inherit; max-width: 100%; }
+  .row-btn:hover { text-decoration: underline; }
+  .filter-pill { font-size: var(--t-data); }
+  .filter-pill button { margin-left: 10px; font-weight: 600; text-decoration: underline; min-height: 28px; }
+  .quality-bar { height: 8px; min-width: 72px; background: var(--track); margin-top: 6px; }
+  .quality-fill { height: 100%; background: var(--saved); }
+  .quality-fill-warn { background: var(--warn-mark); }
   .quality-fill-error { background: var(--error); }
+  .empty-state { color: var(--ink-2); padding: 20px 0; max-width: 70ch; }
+  .chart-canvas:has(.empty-state) { height: auto; }
+  .chart-canvas .empty-state { padding: 0; }
+  .show-all-row td { border-bottom: 0; padding-top: 10px; }
+  .show-all-btn { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; min-height: 32px; }
+  .show-all-btn:hover { text-decoration-thickness: 2px; }
 
-  .empty-state { text-align: center; padding: 28px 16px; color: var(--text-muted); font-size: 13px; }
-  .show-all-row td { text-align: center; padding: 10px 16px; border-bottom: none; }
-  .show-all-btn {
-    background: none; border: 1px solid var(--border); color: var(--text-muted);
-    border-radius: var(--radius-sm); padding: 5px 14px; font-size: 12px;
-    font-family: inherit; cursor: pointer;
-  }
-  .show-all-btn:hover { color: var(--text); border-color: var(--text-muted); }
-  .side-stats { display: grid; gap: 10px; }
-  .side-stat {
-    background: var(--bg-elev); border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm); padding: 10px 12px;
-  }
-  .side-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
-  .side-stat-value { font-family: var(--mono); font-size: 18px; font-weight: 600; margin-top: 4px; }
-  .side-stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .savings-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); display: grid; gap: 56px calc(var(--gap) * 2); margin-top: 72px; align-items: start; }
+  .savings-breakdown > div { min-width: 0; }
 
-  .sp-tab {
-    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 5px 14px; font-size: 12px; cursor: pointer;
-    font-family: inherit; transition: opacity .15s, border-color .15s;
+  /* ── Desk + provenance ─────────────────────────────────── */
+  .desk-health { display: none; margin-top: 16px; }
+  .desk-health.visible { display: block; }
+  .desk-health .label { font-weight: 600; margin-right: 12px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--gap); margin: 32px 0; }
+  .control {
+    height: 36px; padding: 0 10px; border: 1px solid var(--ink-3); border-radius: 0;
+    background: var(--ground); font-size: var(--t-data); max-width: 100%;
   }
-  .sp-tab:hover { border-color: var(--text-muted); }
-  .agent-compare {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;
-  }
-  .agent-tile {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px; cursor: pointer; transition: border-color .15s, transform .15s;
-  }
-  .agent-tile:hover { border-color: var(--text-muted); transform: translateY(-1px); }
-  .agent-tile .name { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-  .agent-tile .val { font-family: var(--mono); font-size: 20px; font-weight: 600; }
-  .agent-tile .sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
-
-  .desk-health {
-    display: none;
-    flex-direction: column;
-    gap: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 10px 14px;
-    margin: -4px 0 14px;
-    font-size: 12px;
-  }
-  .desk-health.visible { display: flex; }
-  .desk-health-row {
-    display: flex; align-items: center; gap: 10px;
-  }
-  .desk-health .led {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0;
-  }
-  .desk-health .led.on { background: var(--ok); box-shadow: 0 0 8px rgba(47,214,123,0.45); }
-  .desk-health .led.warn { background: var(--warn); box-shadow: 0 0 8px rgba(232,147,32,0.4); }
-  .desk-health .label { font-weight: 600; color: var(--text); min-width: 110px; }
-  .desk-health .detail { color: var(--text-muted); font-family: var(--mono); font-size: 11px; }
-
-  footer {
-    margin-top: 8px; padding: 16px 0 8px;
-    text-align: center; font-size: 11px; color: var(--text-muted);
+  .control:hover { border-color: var(--ink); }
+  button.control { padding: 0 14px; font-weight: 600; }
+  button.control:active { background: var(--field); }
+  #prov-graph {
+    display: block; width: 100%; height: 76vh; min-height: 520px;
+    border: 1px solid var(--rule); cursor: grab; touch-action: none;
   }
 
+  /* ── Narrower screens change structure, not type ───────── */
+  @media (max-width: 1180px) {
+    :root { --edge: 28px; }
+    .row > header, .row > .body, .savings-hero-main, .savings-hero-facts { grid-column: 1 / -1; }
+    .savings-breakdown { grid-template-columns: minmax(0, 1fr); }
+    .status-row > .status-agents { grid-column: 1 / -1; }
+    .status-row > div { grid-column: span 3; }
+  }
+  @media (max-width: 860px) {
+    :root { --edge: 20px; --gap: 16px; --t-hero: 4.5rem; --t-title: 1.625rem; }
+    .frame { display: block; }
+    .rail {
+      position: sticky; z-index: 50; height: auto; overflow: visible;
+      padding: 14px var(--edge) 0; background: var(--ground);
+      display: grid; grid-template-columns: 1fr auto; align-items: baseline;
+      border-bottom: 1px solid var(--ink);
+    }
+    .brand { margin: 0; }
+    .rail-foot { order: 2; margin: 0; padding: 0; }
+    .rail-foot .extra { display: none; }
+    .desk-tabs {
+      order: 3; grid-column: 1 / -1; flex-direction: row; gap: 20px;
+      overflow-x: auto; margin: 4px calc(var(--edge) * -1) 0; padding: 0 var(--edge);
+      scrollbar-width: none;
+    }
+    .nav-group { display: none; }
+    .desk-tab { min-height: 44px; flex: none; }
+    .desk-tab[aria-current]::before { left: 0; right: 0; width: auto; top: auto; bottom: 0; height: 3px; }
+    .desk-tab:focus-visible { outline-offset: -2px; }
+    .container { padding-top: 24px; padding-bottom: 64px; }
+    .status-row { margin-bottom: 36px; }
+    .status-row > div { grid-column: span 4; }
+    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chart-pair { grid-template-columns: minmax(0, 1fr); }
+    .row, .savings-breakdown { margin-top: 56px; }
+    .meter { grid-template-columns: minmax(0, 1fr) auto; }
+    .meter .bar { grid-column: 1 / -1; grid-row: 2; }
+    .meter .sub { grid-column: 1 / -1; }
+    .seg button, .show-all-btn, .text-btn, .filter-pill button { min-height: 44px; }
+    .control { height: 44px; }
+    #prov-graph { min-height: 420px; height: 64vh; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .refresh-dot { animation: none; }
-    .agent-tile { transition: none; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+  @media (forced-colors: active) {
+    .scale-bar i, .bar i, td .bar, .quality-fill, .led.on, .badge-ok::before { forced-color-adjust: none; }
   }
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <div class="topbar-inner">
-    <div class="brand">memor<span class="accent">.</span></div>
-    <div class="topbar-right">
-      <span id="version-badge" class="mono" style="color:var(--text-muted);"></span>
-      <div class="topbar-time">
-        <span class="refresh-dot"></span>
-        <span id="last-updated">Live</span>
-      </div>
-    </div>
+<div class="frame">
+<div class="rail">
+  <div class="brand">memor<span class="accent">.</span></div>
+  <nav class="desk-tabs" id="desk-tabs" aria-label="Dashboard"></nav>
+  <div class="rail-foot">
+    <div><span class="extra" id="updated-label">Updated </span><span id="last-updated" role="status">–</span></div>
+    <div class="extra">Refreshes every 30s</div>
+    <div class="extra" id="version-badge"></div>
   </div>
 </div>
 
 <main class="container">
-  <nav class="desk-tabs" id="desk-tabs" aria-label="Agent desks"></nav>
-
   <div id="banner" class="banner" role="alert">
-    <div>⚠</div>
-    <div>
-      <h3>Getting Started</h3>
-      <p id="banner-msg">No data yet. Run <code>memor service install</code> to start the daemon.</p>
-    </div>
+    <strong id="banner-title">Getting started</strong>
+    <p id="banner-msg">No data yet. Run <code>memor service install</code> to start the daemon.</p>
   </div>
 
   <!-- ═══════════════ PROVENANCE PANE ═══════════════ -->
   <div class="pane" id="pane-provenance" data-pane="provenance">
-    <section>
-      <div class="section-label"><span class="dot"></span> How transcript becomes memory</div>
-      <p class="muted" style="margin:-4px 0 14px;max-width:70ch;">
-        Every line here was written by the distiller at ingest, not inferred later.
-        A <strong>memory</strong> is linked to the session chunks it was distilled
-        from, and to the memory it replaced when a fact changed.
-      </p>
-      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
-        <select id="prov-project" class="mono" style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;"></select>
-        <select id="prov-density" class="mono" style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;">
-          <option value="18">18 memories — spacious</option>
-          <option value="30" selected>30 memories — balanced</option>
-          <option value="45">45 memories — busy</option>
-          <option value="90">90 memories — dense</option>
-          <option value="200">200 memories — everything</option>
-        </select>
-        <button id="prov-reset" type="button" class="mono" style="background:var(--surface);color:var(--text-muted);border:1px solid var(--border);border-radius:8px;padding:7px 12px;cursor:pointer;">Reset view</button>
-        <span class="muted mono" id="prov-summary"></span>
-      </div>
-      <div class="kpi-grid" id="prov-kpis"></div>
-    </section>
-    <section>
-      <div class="section-label"><span class="dot"></span> Lineage</div>
-      <div class="table-card" style="padding:0;overflow:hidden;">
-        <svg id="prov-graph" style="width:100%;height:78vh;min-height:600px;display:block;background:var(--bg);cursor:grab;touch-action:none;"></svg>
-      </div>
-      <div class="muted mono" style="margin-top:8px;font-size:12px;">
-        <span style="color:var(--ok);">●</span> distilled memory &nbsp;
-        <span style="color:var(--text-muted);">●</span> session chunk &nbsp;
-        <span style="color:var(--warn);">●</span> retired (superseded)
-        &nbsp;·&nbsp; scroll to zoom, drag to pan, hover a node for its full text
+    <h1>How transcript becomes memory</h1>
+    <p class="lede">
+      Every line here was written by the distiller at ingest, not inferred later.
+      A <strong>memory</strong> is linked to the session chunks it was distilled
+      from, and to the memory it replaced when a fact changed.
+    </p>
+    <div class="controls">
+      <select id="prov-project" class="control" aria-label="Project"></select>
+      <select id="prov-density" class="control" aria-label="Number of memories shown">
+        <option value="18">18 memories, spacious</option>
+        <option value="30" selected>30 memories, balanced</option>
+        <option value="45">45 memories, busy</option>
+        <option value="90">90 memories, dense</option>
+        <option value="200">200 memories, everything</option>
+      </select>
+      <button id="prov-reset" type="button" class="control">Reset view</button>
+      <span class="note" id="prov-summary"></span>
+    </div>
+    <div class="figures" id="prov-kpis"></div>
+    <section class="row wide">
+      <header class="section-head">
+        <h2>Lineage</h2>
+        <div class="legend">
+          <span class="key key-saved key-round">Distilled memory</span>
+          <span class="key key-rest key-round">Session chunk</span>
+          <span class="key key-retired">Retired (superseded)</span>
+        </div>
+      </header>
+      <div class="body">
+        <svg id="prov-graph" role="img" aria-label="Graph linking each memory to the session chunks it was distilled from"></svg>
+        <p class="note after">Scroll to zoom, drag to pan, hover a node for its full text.</p>
       </div>
     </section>
   </div>
 
   <!-- ═══════════════ OVERVIEW PANE ═══════════════ -->
   <div class="pane active" id="pane-overview" data-pane="overview">
-    <div class="status-row" id="status-row">
-      <div class="chip"><span class="led" id="led-proxy"></span>Proxy <strong id="status-proxy">–</strong></div>
-      <div class="chip"><span class="led" id="led-hook"></span>Hook <strong id="status-hook">–</strong></div>
-      <div class="chip"><span class="led" id="led-daemon"></span>Daemon <strong id="status-daemon">–</strong></div>
-      <div class="chip">Agents <strong id="status-agents">–</strong></div>
-    </div>
+    <dl class="status-row" id="status-row">
+      <div><dt>Proxy</dt><dd><span class="led" id="led-proxy"></span><span id="status-proxy">–</span></dd></div>
+      <div><dt>Hook</dt><dd><span class="led" id="led-hook"></span><span id="status-hook">–</span></dd></div>
+      <div><dt>Daemon</dt><dd><span class="led" id="led-daemon"></span><span id="status-daemon">–</span></dd></div>
+      <div class="status-agents"><dt>Agents</dt><dd id="status-agents">–</dd></div>
+    </dl>
 
     <section class="savings-hero" aria-label="Token savings">
-      <div class="savings-hero-inner">
-        <div class="savings-hero-label">Token savings</div>
-        <div class="savings-hero-row">
-          <div class="savings-hero-main">
-            <div class="hero-tokens" id="cum-saved-big">–</div>
-            <div hidden>
-              <span id="savings-pct">–</span>
-              <span id="savings-before">–</span>
-              <span id="savings-after">–</span>
-              <span id="content-types-list"></span>
-              <span id="m-memories">–</span>
-              <span id="m-chunks">–</span>
-              <span id="m-global">–</span>
-              <span id="m-recalls">–</span>
-              <span id="m-recalls-sub"></span>
-              <span id="m-projects">–</span>
-            </div>
-            <div id="hero-subtitle">–</div>
-            <div id="hero-dollar" hidden>
-              ≈ $<span id="hero-dollar-value">0</span>
-              <span id="hero-dollar-basis">at</span>
-              <span id="hero-rate-wrap">$<button type="button" id="hero-rate-btn" title="Edit rate">3</button>
-              <input id="hero-rate-input" type="number" min="0" step="0.1" hidden>
-              / 1M<span id="hero-rate-rest"></span></span>
-              · API-equivalent estimate
-            </div>
-            <div id="cum-saved-lifetime" class="chart-meta" style="margin-top:8px;"></div>
-            <div id="hero-footnote"></div>
+      <div class="savings-hero-row">
+        <div class="savings-hero-main">
+          <h1>Token savings</h1>
+          <div class="hero-tokens" id="cum-saved-big">–</div>
+          <div hidden>
+            <span id="savings-pct">–</span>
+            <span id="savings-before">–</span>
+            <span id="savings-after">–</span>
+            <span id="content-types-list"></span>
+            <span id="m-memories">–</span>
+            <span id="m-chunks">–</span>
+            <span id="m-global">–</span>
+            <span id="m-recalls">–</span>
+            <span id="m-recalls-sub"></span>
+            <span id="m-projects">–</span>
           </div>
-          <button type="button" id="hero-recall-pill" class="kind-measuring">Recall · measuring</button>
         </div>
+        <div class="savings-hero-facts">
+          <div id="hero-dollar" hidden>
+            ≈ $<span id="hero-dollar-value">0</span>
+            <span id="hero-dollar-basis">at</span>
+            <span id="hero-rate-wrap">$<button type="button" id="hero-rate-btn" title="Edit rate" aria-label="Edit flat rate per million tokens">3</button><input id="hero-rate-input" type="number" min="0" step="0.1" aria-label="Flat rate in dollars per million tokens" hidden>
+            / 1M<span id="hero-rate-rest"></span></span>
+            · API-equivalent estimate
+          </div>
+          <div id="cum-saved-lifetime"></div>
+          <div id="hero-footnote"></div>
+          <button type="button" id="hero-recall-pill" class="text-btn">
+            <span id="hero-recall-text">Recall · measuring</span>
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="scale">
+        <div class="scale-head">
+          <h2>Last 30 days, to scale</h2>
+          <div id="hero-subtitle">–</div>
+        </div>
+        <div class="scale-bar" id="hero-scale" role="img" aria-label="No savings measured yet"><i style="flex-grow:0"></i><i style="flex-grow:1"></i></div>
+        <div class="scale-ends"><span class="key key-saved" id="hero-scale-saved">–</span><span class="key key-rest" id="hero-scale-sent">–</span></div>
       </div>
     </section>
 
-    <section class="savings-hero-chart">
-      <div class="chart-panel">
-        <div class="chart-head">
-          <div class="chart-meta" id="cum-saved-meta">30d equity curve · all proxied agents</div>
-        </div>
-        <div class="chart-canvas tall" id="savings-equity"></div>
-      </div>
+    <section class="row wide">
+      <header class="section-head">
+        <h2>Cumulative</h2>
+        <div class="note" id="cum-saved-meta">Last 30d · all proxied agents</div>
+      </header>
+      <div class="body chart-canvas tall" id="savings-equity"></div>
     </section>
 
     <section class="savings-breakdown" id="savings-breakdown" hidden>
-      <div class="chart-panel">
-        <div class="chart-head">
-          <div class="chart-title">Savings by period</div>
-          <div class="sb-tabs" role="tablist">
+      <div>
+        <div class="section-head">
+          <h2>Savings by period</h2>
+          <div class="seg" role="group" aria-label="Period">
             <button type="button" class="sb-tab" data-period="daily">Daily</button>
             <button type="button" class="sb-tab" data-period="weekly">Weekly</button>
             <button type="button" class="sb-tab" data-period="monthly">Monthly</button>
           </div>
         </div>
-        <div class="sb-stats" id="sb-stats"></div>
-        <div class="sb-scroll">
-          <table class="data-table sb-table">
+        <div class="figures small" id="sb-stats"></div>
+        <div class="scroll-x">
+          <table>
             <thead>
               <tr>
                 <th id="sb-period-head">Day</th>
@@ -616,13 +544,13 @@
           </table>
         </div>
       </div>
-      <div class="chart-panel">
-        <div class="chart-head">
-          <div class="chart-title">By model</div>
-          <div class="chart-meta">lifetime</div>
+      <div>
+        <div class="section-head">
+          <h2>By model</h2>
+          <div class="note">lifetime</div>
         </div>
-        <div class="sb-scroll">
-          <table class="data-table sb-table">
+        <div class="scroll-x">
+          <table>
             <thead>
               <tr>
                 <th>Model</th>
@@ -635,7 +563,7 @@
             <tbody id="sb-models"></tbody>
           </table>
         </div>
-        <div class="rw-note" id="sb-note"></div>
+        <p class="note after" id="sb-note"></p>
       </div>
     </section>
   </div>
@@ -644,153 +572,151 @@
        Compression receipt first, then ledger, then recall evidence, then ops.
        Overview answers "are you saving tokens"; this answers "how do we know". -->
   <div class="pane" id="pane-measure" data-pane="measure">
-<section>
-      <div class="chart-panel" id="compression-panel">
-        <div class="chart-head">
-          <div>
-            <div class="chart-title">Compression</div>
-            <div class="chart-big" id="cx-headline">–</div>
+    <h1>Measurement</h1>
+
+    <section class="row" id="compression-panel">
+      <header>
+        <h2>Compression</h2>
+        <p class="note" id="cx-meta">realized on your traffic</p>
+      </header>
+      <div class="body">
+        <div class="chart-big verdict" id="cx-headline">–</div>
+        <div class="scale slim" id="cx-scale" hidden></div>
+        <div class="rw-detail" id="cx-live"></div>
+        <div class="rw-detail" id="cx-cache"></div>
+        <div class="rw-detail" id="cx-hook"></div>
+        <div class="rw-strata" id="cx-types"></div>
+        <p class="note after" id="cx-note"></p>
+      </div>
+    </section>
+
+    <section class="row" id="savings-periods-section" style="display:none;">
+      <header>
+        <h2>Token savings over time</h2>
+        <p class="note">Hook and proxy kept apart: blended, a change in traffic mix reads as a change in performance.</p>
+      </header>
+      <div class="body">
+        <div id="savings-periods-totals"></div>
+        <div class="section-head" style="margin-top:28px;">
+          <h3>By period</h3>
+          <div class="seg" role="group" aria-label="Period">
+            <button type="button" class="sp-tab" data-period="daily">Daily</button>
+            <button type="button" class="sp-tab" data-period="weekly">Weekly</button>
+            <button type="button" class="sp-tab" data-period="monthly">Monthly</button>
           </div>
-          <div class="chart-meta" id="cx-meta">realized on your traffic</div>
         </div>
-        <div class="rw-body">
-          <div class="rw-detail" id="cx-live"></div>
-          <div class="rw-detail" id="cx-cache"></div>
-          <div class="rw-detail" id="cx-hook"></div>
-          <div class="rw-strata" id="cx-types"></div>
-          <div class="rw-note" id="cx-note"></div>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th class="num">Hook saved</th>
+                <th class="num">Hook rate</th>
+                <th class="num">Proxy saved</th>
+                <th class="num">Proxy rate</th>
+                <th class="num">Total saved</th>
+              </tr>
+            </thead>
+            <tbody id="savings-periods-body"></tbody>
+          </table>
+        </div>
+        <p class="note after" id="savings-periods-note"></p>
+      </div>
+    </section>
+
+    <section class="row" id="proxy-savings-section" style="display:none;">
+      <header>
+        <h2>Proxy savings by agent</h2>
+        <p class="note">Across every proxied agent</p>
+      </header>
+      <div class="body" id="proxy-savings-grid"></div>
+    </section>
+
+    <section class="row" id="recall-worth-panel">
+      <header>
+        <h2>Does recall reduce work?</h2>
+        <p class="note" id="rw-meta">episode-level · tool calls per task</p>
+      </header>
+      <div class="body">
+        <div class="chart-big verdict" id="rw-headline">–</div>
+        <div class="rw-detail" id="rw-detail">measuring…</div>
+        <div class="rw-strata" id="rw-strata"></div>
+        <p class="note after" id="rw-note"></p>
+      </div>
+    </section>
+
+    <section class="row" id="recall-baseline-section" style="display:none;">
+      <header>
+        <h2>Recall since the baseline</h2>
+        <p class="note" id="rb-meta">measured across a stamped boundary</p>
+      </header>
+      <div class="body">
+        <div class="chart-big verdict" id="rb-headline">–</div>
+        <div class="rw-detail" id="rb-detail"></div>
+        <div class="rw-strata" id="rb-strata"></div>
+        <p class="note after" id="rb-note"></p>
+      </div>
+    </section>
+
+    <section class="row">
+      <header>
+        <h2>Recall activity</h2>
+        <p class="note">Total <span id="chart-total">0</span></p>
+      </header>
+      <div class="body">
+        <div class="legend">
+          <span class="key key-saved">Hits</span>
+          <span class="key key-rest">Miss</span>
+        </div>
+        <div class="chart-canvas" id="trend-chart"></div>
+      </div>
+    </section>
+
+    <section class="row">
+      <header><h2>Efficiency</h2></header>
+      <div class="body">
+        <div class="figures">
+          <div class="fig">
+            <div class="fig-label">Avg tokens / turn</div>
+            <div class="fig-value" id="e-avg-input">–</div>
+            <div class="fig-sub" id="e-avg-input-sub">all sessions</div>
+          </div>
+          <div class="fig" id="efficiency-gain-banner" style="display:none;">
+            <div class="fig-label">With recall</div>
+            <div class="fig-value" id="eg-value">–</div>
+            <div class="fig-sub" id="eg-desc">fewer input tokens/turn with recall</div>
+          </div>
+          <div class="fig">
+            <div class="fig-label">Coverage</div>
+            <div class="fig-value" id="e-coverage">–</div>
+            <div class="fig-sub"><span id="e-sessions">–</span> sessions <span id="e-sessions-sub"></span></div>
+          </div>
+          <div class="fig">
+            <div class="fig-label">Latency</div>
+            <div class="fig-value" id="e-latency">–</div>
+            <div class="fig-sub">median</div>
+          </div>
+        </div>
+        <div id="roi-card" style="display:none;margin-top:40px;">
+          <h3>Token ROI</h3>
+          <div class="verdict" id="roi-value">–</div>
+          <p class="rw-detail"><span id="roi-desc"></span>:
+            <strong id="roi-tools-with">–</strong> with,
+            <strong id="roi-tools-without">–</strong> without, over
+            <strong id="roi-turns">–</strong> turns.</p>
+          <div class="chart-canvas short" id="roi-sparkline" style="margin-top:12px;"></div>
         </div>
       </div>
     </section>
 
-<section id="savings-periods-section" style="display:none;">
-      <div class="section-label"><span class="dot"></span> Token savings over time</div>
-      <div class="metric-sub" style="margin:-4px 0 10px;color:var(--text-muted);font-size:12px;">
-        Hook and proxy kept apart: blended, a change in traffic mix reads as a change in performance.
-      </div>
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <button class="sp-tab" data-period="daily">Daily</button>
-        <button class="sp-tab" data-period="weekly">Weekly</button>
-        <button class="sp-tab" data-period="monthly">Monthly</button>
-      </div>
-      <div class="agent-compare" id="savings-periods-totals"></div>
-      <div class="table-card" style="margin-top:12px;">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Period</th>
-              <th style="text-align:right">Hook saved</th>
-              <th style="text-align:right">Hook rate</th>
-              <th style="text-align:right">Proxy saved</th>
-              <th style="text-align:right">Proxy rate</th>
-              <th style="text-align:right">Total saved</th>
-            </tr>
-          </thead>
-          <tbody id="savings-periods-body"></tbody>
-        </table>
-      </div>
-      <div class="metric-sub" id="savings-periods-note"
-           style="margin-top:8px;color:var(--text-muted);font-size:11px;"></div>
-    </section>
-
-<section>
-      <div class="chart-panel" id="recall-worth-panel">
-        <div class="chart-head">
-          <div>
-            <div class="chart-title">Does recall reduce work?</div>
-            <div class="chart-big" id="rw-headline">–</div>
-          </div>
-          <div class="chart-meta" id="rw-meta">episode-level · tool calls per task</div>
-        </div>
-        <div class="rw-body">
-          <div class="rw-detail" id="rw-detail">measuring…</div>
-          <div class="rw-strata" id="rw-strata"></div>
-          <div class="rw-note" id="rw-note"></div>
-        </div>
-      </div>
-    </section>
-
-<section id="recall-baseline-section" style="display:none;">
-      <div class="chart-panel" id="recall-baseline-panel">
-        <div class="chart-head">
-          <div>
-            <div class="chart-title">Recall since the baseline</div>
-            <div class="chart-big" id="rb-headline">–</div>
-          </div>
-          <div class="chart-meta" id="rb-meta">measured across a stamped boundary</div>
-        </div>
-        <div class="rw-body">
-          <div class="rw-detail" id="rb-detail"></div>
-          <div class="rw-strata" id="rb-strata"></div>
-          <div class="rw-note" id="rb-note"></div>
-        </div>
-      </div>
-    </section>
-
-<section>
-      <div class="chart-grid-2">
-        <div class="chart-panel">
-          <div class="chart-head">
-            <div class="chart-title">Recall activity</div>
-            <div class="legend">
-              <span><span class="legend-dot" style="background:var(--accent)"></span>Hits</span>
-              <span><span class="legend-dot" style="background:var(--surface3)"></span>Miss</span>
-            </div>
-          </div>
-          <div class="chart-meta" style="margin-bottom:6px;">Total <span id="chart-total">0</span></div>
-          <div class="bar-chart" id="trend-chart"></div>
-          <div class="chart-float-tip" id="trend-tip"></div>
-        </div>
-        <div class="chart-panel">
-          <div class="chart-head"><div class="chart-title">Efficiency</div></div>
-          <div id="efficiency-gain-banner" style="display:none;background:var(--ok-dim);border:1px solid rgba(47,214,123,0.25);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:12px;">
-            <div style="font-family:var(--mono);font-size:20px;font-weight:600;color:var(--ok);" id="eg-value">–</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;" id="eg-desc">fewer input tokens/turn with recall</div>
-          </div>
-          <div class="side-stats">
-            <div class="side-stat">
-              <div class="side-stat-label">Avg tokens / turn</div>
-              <div class="side-stat-value" id="e-avg-input">–</div>
-              <div class="side-stat-sub" id="e-avg-input-sub">all sessions</div>
-            </div>
-            <div class="side-stat">
-              <div class="side-stat-label">Coverage · Latency</div>
-              <div class="side-stat-value"><span id="e-coverage">–</span> · <span id="e-latency">–</span></div>
-              <div class="side-stat-sub"><span id="e-sessions">–</span> sessions · <span id="e-sessions-sub"></span></div>
-            </div>
-          </div>
-          <div id="roi-card" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-light);">
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">Token ROI</div>
-            <div style="font-family:var(--mono);font-size:18px;font-weight:600;color:var(--ok);" id="roi-value">–</div>
-            <div style="font-size:11px;color:var(--text-muted);" id="roi-desc"></div>
-            <div style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--text-muted);">
-              <span>with <strong id="roi-tools-with" style="color:var(--text)">–</strong></span>
-              <span>without <strong id="roi-tools-without" style="color:var(--text)">–</strong></span>
-              <span id="roi-turns-sub"><strong id="roi-turns" style="color:var(--text)">–</strong> turns</span>
-            </div>
-            <div id="roi-sparkline" style="height:72px;margin-top:8px;position:relative;"></div>
-            <div id="roi-spark-tooltip" style="display:none;position:absolute;background:var(--surface3);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:11px;z-index:10;"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-<section id="proxy-savings-section" style="display:none;">
-      <div class="section-label"><span class="dot"></span> Proxy savings by agent</div>
-      <div class="metric-sub" style="margin:-4px 0 10px;color:var(--text-muted);font-size:12px;">Across every proxied agent</div>
-      <div class="agent-compare" id="proxy-savings-grid"></div>
-    </section>
-
-<section>
-      <div class="table-card" id="quality-section" style="display:none;">
-        <div class="table-header">
-          <div class="table-title"><span class="dot"></span> Memory quality</div>
-        </div>
+    <section class="row wide" id="quality-section" style="display:none;">
+      <header><h2>Memory quality</h2></header>
+      <div class="body scroll-x">
         <table>
           <thead>
             <tr>
-              <th>Memory</th><th>Project</th><th>Type</th><th>Recalls</th>
-              <th>Used</th><th>Rejected</th><th>Score</th><th></th>
+              <th>Memory</th><th>Project</th><th>Type</th><th class="num">Recalls</th>
+              <th class="num">Used</th><th class="num">Rejected</th><th class="num">Score</th><th><span hidden>Score bar</span></th>
             </tr>
           </thead>
           <tbody id="quality-body"></tbody>
@@ -798,67 +724,70 @@
       </div>
     </section>
 
-<section id="cross-tool-section" style="display:none;">
-      <div class="section-label"><span class="dot"></span> Cross-tool memory</div>
-      <div class="metric-sub" style="margin:-4px 0 10px;color:var(--text-muted);font-size:12px;">
-        Did a memory written while using one agent help in another? Kept apart from
-        same-tool, because blending the two hides the only comparison that matters.
-      </div>
-      <div class="agent-compare" id="cross-tool-totals"></div>
-      <div class="table-card" style="margin-top:12px;">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Read by</th>
-              <th>Written by</th>
-              <th style="text-align:right">Used</th>
-              <th style="text-align:right">Judged</th>
-              <th style="text-align:right">Use rate</th>
-              <th style="text-align:right">Awaiting verdict</th>
-            </tr>
-          </thead>
-          <tbody id="cross-tool-body"></tbody>
-        </table>
-      </div>
-      <div class="metric-sub" id="cross-tool-note"
-           style="margin-top:8px;color:var(--text-muted);font-size:11px;"></div>
-      <div class="metric-sub" id="cross-tool-projects-label"
-           style="margin:16px 0 6px;color:var(--text-muted);font-size:12px;"></div>
-      <div class="table-card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Project</th>
-              <th>Agents active</th>
-              <th style="text-align:right">Cross-tool</th>
-              <th style="text-align:right">Same-tool</th>
-            </tr>
-          </thead>
-          <tbody id="cross-tool-projects-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-<section id="agent-compare-section" style="display:none;">
-      <div class="section-label"><span class="dot"></span> Desks</div>
-      <div class="agent-compare" id="agent-compare"></div>
-    </section>
-
-<section>
-      <div class="table-card">
-        <div class="table-header">
-          <div class="table-title"><span class="dot"></span> Projects</div>
+    <section class="row" id="cross-tool-section" style="display:none;">
+      <header>
+        <h2>Cross-tool memory</h2>
+        <p class="note">
+          Did a memory written while using one agent help in another? Kept apart from
+          same-tool, because blending the two hides the only comparison that matters.
+        </p>
+      </header>
+      <div class="body">
+        <div id="cross-tool-totals"></div>
+        <div class="scroll-x" style="margin-top:28px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Read by</th>
+                <th>Written by</th>
+                <th class="num">Used</th>
+                <th class="num">Judged</th>
+                <th class="num">Use rate</th>
+                <th class="num">Awaiting verdict</th>
+              </tr>
+            </thead>
+            <tbody id="cross-tool-body"></tbody>
+          </table>
         </div>
+        <p class="note after" id="cross-tool-note"></p>
+        <p class="rw-detail" id="cross-tool-projects-label" style="margin:32px 0 12px;"></p>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th>Agents active</th>
+                <th class="num">Cross-tool</th>
+                <th class="num">Same-tool</th>
+              </tr>
+            </thead>
+            <tbody id="cross-tool-projects-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="row" id="agent-compare-section" style="display:none;">
+      <header>
+        <h2>Desks</h2>
+        <p class="note">Recalls per agent</p>
+      </header>
+      <div class="body" id="agent-compare"></div>
+    </section>
+
+    <section class="row wide">
+      <header><h2>Projects</h2></header>
+      <div class="body scroll-x">
         <table>
           <thead>
             <tr>
-              <th class="sortable" data-col="project" data-type="str">Project <span class="sort-icon">↕</span></th>
-              <th class="sortable" data-col="artifacts" data-type="num"><span id="th-col1">Chunks</span> <span class="sort-icon">↕</span></th>
-              <th class="sortable" data-col="memories" data-type="num"><span id="th-col2">Memories</span> <span class="sort-icon">↕</span></th>
-              <th class="sortable" data-col="total_tokens" data-type="num"><span id="th-col3">Tokens</span> <span class="sort-icon">↕</span></th>
-              <th id="th-col4">Status</th>
-              <th id="th-col5"></th>
-              <th id="th-col6"></th>
+              <th class="sortable" data-col="project" data-type="str"><button type="button" class="sort"><span>Project</span></button></th>
+              <th class="sortable num" data-col="artifacts" data-type="num"><button type="button" class="sort"><span id="th-col1">Chunks</span></button></th>
+              <th class="sortable num" data-col="memories" data-type="num"><button type="button" class="sort"><span id="th-col2">Memories</span></button></th>
+              <th class="sortable num" data-col="total_tokens" data-type="num"><button type="button" class="sort"><span id="th-col3">Tokens</span></button></th>
+              <th class="num" id="th-col4">Status</th>
+              <th class="num" id="th-col5"></th>
+              <th class="num" id="th-col6"></th>
             </tr>
           </thead>
           <tbody id="projects-body" class="projects-body"></tbody>
@@ -866,17 +795,17 @@
       </div>
     </section>
 
-<section>
-      <div class="table-card">
-        <div class="table-header">
-          <div class="table-title"><span class="dot"></span> Recent recalls</div>
-          <div class="filter-bar" id="filter-bar"></div>
-        </div>
+    <section class="row wide">
+      <header class="section-head">
+        <h2>Recent recalls</h2>
+        <div class="filter-bar" id="filter-bar"></div>
+      </header>
+      <div class="body scroll-x">
         <table>
           <thead>
             <tr>
               <th>Time</th><th>Agent</th><th>Project</th><th>Query</th>
-              <th>Hits</th><th>Score</th><th>Tokens</th><th>Latency</th><th>Status</th>
+              <th class="num">Hits</th><th class="num">Score</th><th class="num">Tokens</th><th class="num">Latency</th><th>Status</th>
             </tr>
           </thead>
           <tbody id="recalls-body"></tbody>
@@ -887,96 +816,98 @@
 
   <!-- ═══════════════ AGENT PANE (template host) ═══════════════ -->
   <div class="pane" id="pane-agent" data-pane="agent">
-    <section>
-      <div class="section-label"><span class="dot"></span> <span id="agent-pane-title">Agent</span></div>
-      <div class="desk-health" id="ap-desk-health" aria-live="polite">
-        <div class="desk-health-row">
-          <span class="led" id="ap-byok-led"></span>
-          <span class="label">BYOK proxy</span>
-          <span class="detail" id="ap-byok-detail">–</span>
+    <h1 id="agent-pane-title">Agent</h1>
+    <div class="desk-health" id="ap-desk-health" aria-live="polite">
+      <span class="led" id="ap-byok-led"></span><span class="label">BYOK proxy</span>
+      <span class="detail" id="ap-byok-detail">–</span>
+    </div>
+
+    <section class="row wide">
+      <header><h2>Read from the shared layer</h2></header>
+      <div class="body figures" id="ap-kpi-grid">
+        <div class="fig">
+          <div class="fig-label">Recalls</div>
+          <div class="fig-value" id="ap-recalls">–</div>
+          <div class="fig-sub" id="ap-recalls-sub">events</div>
         </div>
-      </div>
-      <div class="kpi-grid" id="ap-kpi-grid">
-        <div class="kpi" style="--kpi-accent:var(--accent)">
-          <div class="kpi-label">Recalls</div>
-          <div class="kpi-value" id="ap-recalls">–</div>
-          <div class="kpi-sub" id="ap-recalls-sub">events</div>
+        <div class="fig">
+          <div class="fig-label">Hit rate</div>
+          <div class="fig-value" id="ap-hitrate">–</div>
+          <div class="fig-sub" id="ap-hits">– hits</div>
         </div>
-        <div class="kpi" style="--kpi-accent:var(--ok)">
-          <div class="kpi-label">Hit rate</div>
-          <div class="kpi-value pnl" id="ap-hitrate">–</div>
-          <div class="kpi-sub" id="ap-hits">– hits</div>
+        <div class="fig">
+          <div class="fig-label">Avg latency</div>
+          <div class="fig-value" id="ap-latency">–</div>
+          <div class="fig-sub">recall pipeline</div>
         </div>
-        <div class="kpi">
-          <div class="kpi-label">Avg latency</div>
-          <div class="kpi-value" id="ap-latency">–</div>
-          <div class="kpi-sub">recall pipeline</div>
-        </div>
-        <div class="kpi" style="--kpi-accent:var(--ok)">
-          <div class="kpi-label">Proxy saved</div>
-          <div class="kpi-value pnl" id="ap-saved-pct">–</div>
-          <div class="kpi-sub" id="ap-saved-sub">no proxy data</div>
+        <div class="fig">
+          <div class="fig-label">Proxy saved</div>
+          <div class="fig-value" id="ap-saved-pct">–</div>
+          <div class="fig-sub" id="ap-saved-sub">no proxy data</div>
         </div>
       </div>
     </section>
 
-    <!-- Reads vs writes. Every KPI above measures what this agent took out of
-         the shared layer; none measured what it put in. Codex served 38 recalls
-         while contributing nothing for months and no panel could have said so. -->
-    <section>
-      <div class="section-label"><span class="dot"></span> Contributed to the shared layer</div>
-      <div class="kpi-grid">
-        <div class="kpi" style="--kpi-accent:var(--ok)">
-          <div class="kpi-label">Chunks written</div>
-          <div class="kpi-value" id="ap-contrib-chunks">–</div>
-          <div class="kpi-sub" id="ap-contrib-tokens">– tokens</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Projects covered</div>
-          <div class="kpi-value" id="ap-contrib-projects">–</div>
-          <div class="kpi-sub" id="ap-contrib-last">–</div>
-        </div>
-      </div>
-      <div class="table-card" id="ap-contrib-card" style="margin-top:12px;">
-        <table>
-          <thead>
-            <tr><th>Project</th><th>Chunks</th><th>Tokens</th></tr>
-          </thead>
-          <tbody id="ap-contrib-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section>
-      <div class="chart-grid-2">
-        <div class="chart-panel">
-          <div class="chart-head">
-            <div class="chart-title">Recall volume</div>
-            <div class="chart-meta">30d</div>
+    <section class="row wide">
+      <div class="body chart-pair">
+        <div>
+          <div class="section-head">
+            <h2>Recall volume</h2>
+            <div class="legend">
+              <span class="key key-saved">Hits</span>
+              <span class="key key-rest">Miss</span>
+              <span>30d</span>
+            </div>
           </div>
           <div class="chart-canvas" id="ap-recall-chart"></div>
         </div>
-        <div class="chart-panel">
-          <div class="chart-head">
-            <div class="chart-title">Cumulative savings</div>
-            <div class="chart-meta" id="ap-cum-meta">30d</div>
+        <div>
+          <div class="section-head">
+            <h2>Cumulative savings</h2>
+            <div class="note"><span id="ap-cum-saved">–</span> · <span id="ap-cum-meta">30d</span></div>
           </div>
-          <div class="chart-big" id="ap-cum-saved">–</div>
           <div class="chart-canvas" id="ap-savings-chart"></div>
         </div>
       </div>
     </section>
 
-    <section>
-      <div class="table-card">
-        <div class="table-header">
-          <div class="table-title"><span class="dot"></span> Recent recalls</div>
+    <!-- Reads vs writes. Every figure above measures what this agent took out of
+         the shared layer; none measured what it put in. Codex served 38 recalls
+         while contributing nothing for months and no panel could have said so. -->
+    <section class="row">
+      <header><h2>Contributed to the shared layer</h2></header>
+      <div class="body">
+        <div class="figures two">
+          <div class="fig">
+            <div class="fig-label">Chunks written</div>
+            <div class="fig-value" id="ap-contrib-chunks">–</div>
+            <div class="fig-sub" id="ap-contrib-tokens">– tokens</div>
+          </div>
+          <div class="fig">
+            <div class="fig-label">Projects covered</div>
+            <div class="fig-value" id="ap-contrib-projects">–</div>
+            <div class="fig-sub" id="ap-contrib-last">–</div>
+          </div>
         </div>
+        <div class="scroll-x" id="ap-contrib-card" style="margin-top:28px;">
+          <table>
+            <thead>
+              <tr><th>Project</th><th class="num">Chunks</th><th class="num">Tokens</th></tr>
+            </thead>
+            <tbody id="ap-contrib-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="row wide">
+      <header><h2>Recent recalls</h2></header>
+      <div class="body scroll-x">
         <table>
           <thead>
             <tr>
               <th>Time</th><th>Project</th><th>Query</th>
-              <th>Hits</th><th>Score</th><th>Tokens</th><th>Latency</th><th>Status</th>
+              <th class="num">Hits</th><th class="num">Score</th><th class="num">Tokens</th><th class="num">Latency</th><th>Status</th>
             </tr>
           </thead>
           <tbody id="ap-recalls-body"></tbody>
@@ -985,21 +916,14 @@
     </section>
   </div>
 </main>
-
-<footer>memor — agent desks · refreshes every 30s</footer>
+</div>
+<div class="chart-float-tip" id="chart-tip" role="status"></div>
 
 <script>
 (function () {
   'use strict';
 
   var CORE_AGENTS = ['claude', 'cursor', 'codex', 'copilot', 'kimi', 'goose', 'jcode'];
-  var AGENT_COLORS = {
-    claude: 'var(--claude)', codex: 'var(--codex)', copilot: 'var(--copilot)',
-    cursor: 'var(--cursor)',
-    kimi: 'var(--kimi)', goose: 'var(--goose)', jcode: 'var(--jcode)',
-    cline: '#64a0ff', opencode: '#14b8a6',
-  };
-
   var projectFilter = null;
   var sortCol = 'artifacts';
   var sortDir = 'desc';
@@ -1183,19 +1107,7 @@
     return agent.charAt(0).toUpperCase() + agent.slice(1);
   }
 
-  function agentBadge(agent) {
-    var map = {
-      claude: ['badge-claude', 'Claude'],
-      codex: ['badge-codex', 'Codex'],
-      copilot: ['badge-copilot', 'Copilot'],
-      cursor: ['badge-cursor', 'Cursor'],
-      kimi: ['badge-kimi', 'Kimi'],
-      goose: ['badge-goose', 'Goose'],
-      jcode: ['badge-jcode', 'Jcode'],
-    };
-    var m = map[agent || 'claude'] || ['badge-claude', agentLabel(agent)];
-    return '<span class="badge ' + m[0] + '">' + m[1] + '</span>';
-  }
+
 
   function el(tag, attrs, inner) {
     var e = document.createElement(tag);
@@ -1210,95 +1122,252 @@
       .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
+  // A dead server leaves the last good numbers on screen, which look current.
+  // Remember whether the last request got an answer so the rail can say so.
+  var SERVER_DOWN = false;
+
   async function api(path) {
-    var r = await fetch(path);
+    var r;
+    try {
+      r = await fetch(path);
+    } catch (e) {
+      SERVER_DOWN = true;
+      stampUpdated();
+      throw e;
+    }
+    SERVER_DOWN = false;
     if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
     return r.json();
   }
 
-  /* ── Equity / area charts ──────────────────────────────── */
-  function renderEquityChart(containerId, series, valueKey, color) {
-    var container = document.getElementById(containerId);
-    if (!container) return;
-    if (!series || !series.length) {
-      container.innerHTML = '<div class="empty-state" style="height:100%;display:flex;align-items:center;justify-content:center;">No series yet</div>';
-      return;
-    }
-    color = color || 'var(--ok)';
-    var W = container.clientWidth || 640;
-    var H = container.clientHeight || 160;
-    var padL = 36, padR = 10, padT = 10, padB = 22;
-    var plotW = Math.max(40, W - padL - padR);
-    var plotH = Math.max(40, H - padT - padB);
-    var vals = series.map(function(d) { return d[valueKey] || 0; });
-    var maxV = Math.max.apply(null, vals.concat([1]));
-    var minV = Math.min.apply(null, vals.concat([0]));
-    if (minV > 0) minV = 0;
-    var range = (maxV - minV) || 1;
-
-    function x(i) { return padL + (series.length > 1 ? (i / (series.length - 1)) * plotW : plotW / 2); }
-    function y(v) { return padT + plotH - ((v - minV) / range) * plotH; }
-
-    var pts = series.map(function(d, i) { return x(i) + ',' + y(d[valueKey] || 0); });
-    var linePath = 'M' + pts.join(' L');
-    var areaPath = linePath + ' L' + x(series.length - 1) + ',' + y(minV) + ' L' + x(0) + ',' + y(minV) + ' Z';
-    var gradId = containerId.replace(/[^a-zA-Z0-9]/g, '') + 'Grad';
-
-    var grid = '';
-    [minV, (minV + maxV) / 2, maxV].forEach(function(v) {
-      var yy = y(v);
-      grid += '<line x1="' + padL + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '" stroke="var(--border-light)" stroke-width="1" stroke-dasharray="3,4"/>';
-      grid += '<text x="' + (padL - 6) + '" y="' + (yy + 3) + '" fill="var(--text-muted)" font-size="9" font-family="IBM Plex Mono,monospace" text-anchor="end">' + fmt(Math.round(v)) + '</text>';
-    });
-
-    var xLabels = '';
-    var step = Math.max(1, Math.floor(series.length / 6));
-    series.forEach(function(d, i) {
-      if (i % step !== 0 && i !== series.length - 1) return;
-      xLabels += '<text x="' + x(i) + '" y="' + (H - 4) + '" fill="var(--text-muted)" font-size="9" font-family="IBM Plex Mono,monospace" text-anchor="middle">' + String(d.day).slice(5) + '</text>';
-    });
-
-    container.innerHTML =
-      '<svg width="' + W + '" height="' + H + '" style="display:block">' +
-      '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + color + '" stop-opacity="0.35"/>' +
-      '<stop offset="100%" stop-color="' + color + '" stop-opacity="0"/>' +
-      '</linearGradient></defs>' +
-      grid + xLabels +
-      '<path d="' + areaPath + '" fill="url(#' + gradId + ')"/>' +
-      '<path d="' + linePath + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '</svg>';
+  function stampUpdated() {
+    var out = document.getElementById('last-updated');
+    out.classList.toggle('down', SERVER_DOWN);
+    document.getElementById('updated-label').hidden = SERVER_DOWN;
+    if (SERVER_DOWN) out.textContent = 'Server not responding';
+    else out.textContent = new Date().toLocaleTimeString();
   }
 
-  function renderLineChart(containerId, series, valueKey, color) {
-    renderEquityChart(containerId, series, valueKey, color || 'var(--accent)');
+  /* ── To scale ──────────────────────────────────────────── */
+  // The two halves of a saving, drawn as their true share of the whole.
+  function setScale(bar, saved, sent) {
+    var total = saved + sent;
+    var parts = bar.children;
+    parts[0].style.flexGrow = total > 0 ? saved / total : 0;
+    parts[1].style.flexGrow = total > 0 ? sent / total : 1;
+    parts[0].hidden = !(saved > 0);
+    bar.setAttribute('aria-label', total > 0
+      ? fmt(saved) + ' tokens saved, ' + fmt(sent) + ' sent'
+      : 'No savings measured yet');
+  }
+
+  // Name, bar, value, detail. `share` is 0..1; null means there is no rate to
+  // draw, which is not the same as a rate of zero.
+  function meterRow(o) {
+    var row = el(o.onClick ? 'button' : 'div', { class: 'meter' });
+    if (o.onClick) { row.type = 'button'; row.addEventListener('click', o.onClick); }
+    row.innerHTML =
+      '<span class="name truncate">' + esc(o.name) + '</span>' +
+      (o.share == null ? '<span class="bar none"></span>'
+        : '<span class="bar"' + (o.relative ? ' style="background:none"' : '') + '><i style="width:'
+          + Math.max(0, Math.min(100, o.share * 100)) + '%"></i></span>') +
+      '<span class="val' + (o.muted ? ' muted' : '') + '">' + esc(o.value) + '</span>' +
+      '<span class="sub">' + esc(o.sub || '') + '</span>';
+    return row;
+  }
+
+  function figure(label, value, sub) {
+    var d = el('div', { class: 'fig' });
+    d.innerHTML = '<div class="fig-label">' + esc(label) + '</div>' +
+      '<div class="fig-value">' + esc(value) + '</div>' +
+      (sub ? '<div class="fig-sub">' + esc(sub) + '</div>' : '');
+    return d;
+  }
+
+  /* ── Charts ────────────────────────────────────────────── */
+  function niceStep(span, count) {
+    var raw = span / count || 1;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var unit = raw / mag;
+    return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * mag;
+  }
+
+  function dayTime(day) { return new Date(day + 'T00:00:00').getTime(); }
+
+  function isoDay(t) {
+    var d = new Date(t);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+      '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function showTip(x, y, html) {
+    var tip = document.getElementById('chart-tip');
+    tip.innerHTML = html;
+    tip.style.display = 'block';
+    var left = Math.max(8, Math.min(x - tip.offsetWidth / 2, window.innerWidth - tip.offsetWidth - 8));
+    var top = y - tip.offsetHeight - 12;
+    if (top < 8) top = y + 16;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function hideTip() { document.getElementById('chart-tip').style.display = 'none'; }
+
+  // Shared frame: y gridlines on round numbers, x labels on evenly spaced days.
+  function chartFrame(container, minV, maxV, t0, t1, inset) {
+    container.innerHTML = '';   // an empty-state message would shrink the measured box
+    var W = container.clientWidth || 640, H = container.clientHeight || 160;
+    var step = niceStep(maxV - minV, H < 120 ? 2 : 4);
+    var lo = Math.floor(minV / step) * step, hi = Math.ceil(maxV / step) * step;
+    if (hi === lo) hi = lo + step;
+    var padL = 44, padR = 8, padT = 10, padB = 24;
+    var plotW = Math.max(40, W - padL - padR - inset * 2), plotH = Math.max(30, H - padT - padB);
+    var f = {
+      W: W, H: H, padL: padL, plotW: plotW, bottom: padT + plotH, top: padT,
+      x: function(t) { return padL + inset + (t1 > t0 ? (t - t0) / (t1 - t0) * plotW : plotW / 2); },
+      y: function(v) { return padT + plotH - (v - lo) / (hi - lo) * plotH; },
+      svg: '',
+    };
+    for (var v = lo; v <= hi + step / 1e6; v += step) {
+      var yy = Math.round(f.y(v)) + 0.5;
+      f.svg += '<line x1="' + padL + '" y1="' + yy + '" x2="' + W + '" y2="' + yy +
+        '" stroke="var(--' + (Math.abs(v) < step / 1e6 ? 'ink-3' : 'rule') + ')"/>' +
+        '<text x="' + (padL - 10) + '" y="' + (yy + 4) + '" fill="var(--ink-3)" font-size="12" text-anchor="end">' +
+        fmt(Math.round(v * 100) / 100).replace('.0', '') + '</text>';
+    }
+    var days = Math.round((t1 - t0) / 86400000);
+    var every = Math.max(1, Math.ceil(days / Math.max(1, Math.floor(plotW / 84))));
+    for (var d = days; d >= 0; d -= every) {
+      var t = new Date(t0); t.setDate(t.getDate() + d);
+      var x = f.x(t.getTime());
+      var anchor = x > W - 20 ? 'end' : (x < padL + 18 ? 'start' : 'middle');
+      f.svg += '<text x="' + (anchor === 'end' ? W : x) + '" y="' + (H - 4) +
+        '" fill="var(--ink-3)" font-size="12" text-anchor="' + anchor + '">' + isoDay(t.getTime()).slice(5) + '</text>';
+    }
+    return f;
+  }
+
+  function emptyChart(container, text) {
+    container.innerHTML = '<div class="empty-state">' + text + '</div>';
+  }
+
+  function renderEquityChart(containerId, series, valueKey, color, unit) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    hideTip();
+    if (!series || !series.length) {
+      emptyChart(container, 'No series yet. The curve starts with the first measured day.');
+      return;
+    }
+    color = color || 'var(--saved)';
+    unit = unit || 'tokens saved';
+    var vals = series.map(function(d) { return d[valueKey] || 0; });
+    var times = series.map(function(d) { return dayTime(d.day); });
+    var f = chartFrame(container, Math.min.apply(null, vals.concat([0])),
+      Math.max.apply(null, vals.concat([1])), times[0], times[times.length - 1], 0);
+    var pts = vals.map(function(v, i) { return f.x(times[i]).toFixed(1) + ',' + f.y(v).toFixed(1); });
+    var last = vals.length - 1;
+    container.innerHTML =
+      '<svg width="' + f.W + '" height="' + f.H + '" role="img" aria-label="' +
+        esc(fmt(vals[last]) + ' ' + unit + ' by ' + series[last].day) + '">' + f.svg +
+      '<path d="M' + f.x(times[0]) + ',' + f.y(0) + ' L' + pts.join(' L') + ' L' + f.x(times[last]) + ',' + f.y(0) +
+        ' Z" fill="' + color + '" opacity="0.1"/>' +
+      '<path d="M' + pts.join(' L') + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>' +
+      '<g class="cross" visibility="hidden"><line y1="' + f.top + '" y2="' + f.bottom + '" stroke="var(--ink)"/>' +
+        '<circle r="5" fill="' + color + '" stroke="var(--ground)" stroke-width="2"/></g></svg>';
+    var svg = container.firstChild, cross = svg.querySelector('.cross');
+    svg.addEventListener('pointermove', function(ev) {
+      var box = svg.getBoundingClientRect(), px = ev.clientX - box.left, best = 0;
+      times.forEach(function(t, i) {
+        if (Math.abs(f.x(t) - px) < Math.abs(f.x(times[best]) - px)) best = i;
+      });
+      var cx = f.x(times[best]), cy = f.y(vals[best]);
+      cross.setAttribute('visibility', 'visible');
+      cross.firstChild.setAttribute('x1', cx); cross.firstChild.setAttribute('x2', cx);
+      cross.lastChild.setAttribute('cx', cx); cross.lastChild.setAttribute('cy', cy);
+      showTip(box.left + cx, box.top + cy,
+        '<strong>' + fmt(vals[best]) + '</strong> ' + esc(unit) + '<br>' + esc(series[best].day));
+    });
+    svg.addEventListener('pointerleave', function() {
+      cross.setAttribute('visibility', 'hidden'); hideTip();
+    });
+  }
+
+  // Daily recalls: hits stand on the baseline, misses on top of them. Days with
+  // no recalls are drawn as gaps, because the API leaves them out.
+  function renderRecallColumns(containerId, data) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    hideTip();
+    if (!data || !data.length) {
+      emptyChart(container, 'No recall data yet.');
+      return;
+    }
+    var t0 = dayTime(data[0].day), t1 = dayTime(data[data.length - 1].day);
+    var slots = Math.round((t1 - t0) / 86400000) + 1;
+    var guess = ((container.clientWidth || 640) - 52) / slots;
+    var bar = Math.max(2, Math.min(24, guess - 2));
+    var max = Math.max.apply(null, data.map(function(d) { return d.recalls; }).concat([1]));
+    var f = chartFrame(container, 0, max, t0, t1, bar / 2);
+    var body = '', total = 0;
+    data.forEach(function(d, i) {
+      total += d.recalls;
+      var x = f.x(dayTime(d.day)) - bar / 2, hits = d.hits || 0;
+      var yHit = f.y(hits), yAll = f.y(d.recalls);
+      body += '<g data-i="' + i + '">' +
+        (hits ? '<rect x="' + x + '" y="' + yHit + '" width="' + bar + '" height="' + (f.bottom - yHit) + '" fill="var(--saved)"/>' : '') +
+        (d.recalls > hits ? '<rect x="' + x + '" y="' + yAll + '" width="' + bar + '" height="' +
+          Math.max(1, yHit - yAll - (hits ? 2 : 0)) + '" fill="var(--track)"/>' : '') +
+        '<rect x="' + (x - 1) + '" y="' + f.top + '" width="' + (bar + 2) + '" height="' + (f.bottom - f.top) + '" fill="transparent"/></g>';
+    });
+    container.innerHTML = '<svg width="' + f.W + '" height="' + f.H + '" role="img" aria-label="' +
+      fmt(total) + ' recalls between ' + esc(data[0].day) + ' and ' + esc(data[data.length - 1].day) + '">' + f.svg + body + '</svg>';
+    var svg = container.firstChild;
+    svg.addEventListener('pointermove', function(ev) {
+      var g = ev.target.closest('g[data-i]');
+      if (!g) { hideTip(); return; }
+      var d = data[g.dataset.i], box = g.getBoundingClientRect(), frame = svg.getBoundingClientRect();
+      showTip(box.left + box.width / 2, frame.top + f.y(d.recalls),
+        '<strong>' + d.recalls + '</strong> recalls, ' + (d.hits || 0) + ' hits<br>' + esc(d.day));
+    });
+    svg.addEventListener('pointerleave', hideTip);
   }
 
   /* ── Tabs ──────────────────────────────────────────────── */
   function renderTabs() {
     var nav = document.getElementById('desk-tabs');
+    var focused = nav.contains(document.activeElement) && document.activeElement.dataset.pane;
     nav.innerHTML = '';
-    var tabs = [{ id: 'overview', label: 'Overview', color: 'var(--accent)' }].concat(
-      knownAgents.map(function(a) {
-        return { id: a, label: agentLabel(a), color: AGENT_COLORS[a] || 'var(--text-muted)' };
-      })
-    );
-    tabs.push({ id: 'measure', label: 'Measurement', color: 'var(--text-muted)' });
-    tabs.push({ id: 'provenance', label: 'Provenance', color: 'var(--ok)' });
-    tabs.forEach(function(t) {
-      var btn = el('button', {
-        class: 'desk-tab' + (activePane === t.id ? ' active' : ''),
-        type: 'button',
-        'data-pane': t.id,
-      });
-      btn.innerHTML = '<span class="tab-dot" style="background:' + t.color + '"></span>' + esc(t.label);
-      btn.addEventListener('click', function() { switchPane(t.id); });
+    function add(id, label) {
+      var btn = el('button', { class: 'desk-tab', type: 'button', 'data-pane': id });
+      if (activePane === id) btn.setAttribute('aria-current', 'page');
+      btn.textContent = label;
+      btn.addEventListener('click', function() { switchPane(id); });
       nav.appendChild(btn);
-    });
+      // Rebuilding the list must not drop a keyboard user back to the top.
+      if (focused === id) btn.focus();
+    }
+    add('overview', 'Overview');
+    add('measure', 'Measurement');
+    add('provenance', 'Provenance');
+    var group = el('div', { class: 'nav-group' });
+    group.textContent = 'Agents';
+    nav.appendChild(group);
+    knownAgents.forEach(function(a) { add(a, agentLabel(a)); });
+    revealTab();
+  }
+
+  // On a phone the list scrolls sideways; keep the current entry in view.
+  function revealTab() {
+    var nav = document.getElementById('desk-tabs');
+    var cur = nav.querySelector('[aria-current]');
+    if (cur && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
+    }
   }
 
   function switchPane(id) {
     if (!isValidPane(id)) id = 'overview';
+    if (id !== activePane) window.scrollTo(0, 0);
     activePane = id;
     persistPane(id);
     document.getElementById('pane-overview').classList.toggle('active', id === 'overview');
@@ -1308,7 +1377,7 @@
     renderTabs();
     if (id === 'overview') refreshOverview();
     else if (id === 'measure') refreshMeasure();
-    else if (id === 'provenance') loadProvenance();
+    else if (id === 'provenance') loadProvenance(document.getElementById('prov-project').value);
     else loadAgentPane(id);
   }
 
@@ -1502,7 +1571,7 @@
   function renderProvenanceGraph(svg, graph) {
     var width = svg.clientWidth || 900;
     var height = svg.clientHeight || 600;
-    var layout = provenanceLayout(graph, width, height);
+    var layout = provenanceLayout(graph, width, height, { maxLabels: width < 600 ? 8 : 26 });
     var NS = 'http://www.w3.org/2000/svg';
     while (svg.firstChild) svg.removeChild(svg.firstChild);
 
@@ -1513,16 +1582,22 @@
     // a node count that happens to fit.
     var view = document.createElementNS(NS, 'g');
     svg.appendChild(view);
-    var zoom = { k: 1, x: 0, y: 0 };
+    // The listeners below are bound once but outlive each redraw, so the view
+    // and its zoom hang off the element. Closing over them left the wheel
+    // moving a detached group after the first change of project.
+    svg.__zoom = { k: 1, x: 0, y: 0 };
+    svg.__view = view;
     function applyTransform() {
-      view.setAttribute('transform',
+      var zoom = svg.__zoom;
+      svg.__view.setAttribute('transform',
         'translate(' + zoom.x + ',' + zoom.y + ') scale(' + zoom.k + ')');
     }
-    svg.__resetView = function() { zoom = { k: 1, x: 0, y: 0 }; applyTransform(); };
+    svg.__resetView = function() { svg.__zoom = { k: 1, x: 0, y: 0 }; applyTransform(); };
     if (!svg.__zoomBound) {
       svg.__zoomBound = true;
       svg.addEventListener('wheel', function(ev) {
         ev.preventDefault();
+        var zoom = svg.__zoom;
         var rect = svg.getBoundingClientRect();
         var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
         var factor = Math.exp(-ev.deltaY * 0.0016);
@@ -1536,14 +1611,14 @@
       }, { passive: false });
       var drag = null;
       svg.addEventListener('pointerdown', function(ev) {
-        drag = { x: ev.clientX, y: ev.clientY, ox: zoom.x, oy: zoom.y };
+        drag = { x: ev.clientX, y: ev.clientY, ox: svg.__zoom.x, oy: svg.__zoom.y };
         svg.style.cursor = 'grabbing';
         svg.setPointerCapture(ev.pointerId);
       });
       svg.addEventListener('pointermove', function(ev) {
         if (!drag) return;
-        zoom.x = drag.ox + (ev.clientX - drag.x);
-        zoom.y = drag.oy + (ev.clientY - drag.y);
+        svg.__zoom.x = drag.ox + (ev.clientX - drag.x);
+        svg.__zoom.y = drag.oy + (ev.clientY - drag.y);
         applyTransform();
       });
       ['pointerup', 'pointercancel'].forEach(function(e) {
@@ -1556,18 +1631,18 @@
       var t = document.createElementNS(NS, 'text');
       t.setAttribute('x', width / 2); t.setAttribute('y', height / 2);
       t.setAttribute('text-anchor', 'middle');
-      t.setAttribute('fill', 'var(--text-muted)');
+      t.setAttribute('fill', 'var(--ink-2)');
       t.textContent = 'No provenance recorded for this project yet.';
       view.appendChild(t);
       return;
     }
 
     function colour(n) {
-      if (n.kind !== 'memory') return 'var(--text-muted)';
-      return n.active ? 'var(--ok)' : 'var(--warn)';
+      if (n.kind !== 'memory') return 'var(--track)';
+      return n.active ? 'var(--saved)' : 'var(--ground)';
     }
 
-    layout.edges.forEach(function(e, i) {
+    layout.edges.forEach(function(e) {
       var path = document.createElementNS(NS, 'path');
       // A slight curve makes overlapping links separable; straight lines
       // between clustered nodes collapse into one thick smear.
@@ -1578,31 +1653,23 @@
       var cx = mx - (dy / norm) * bow, cy = my + (dx / norm) * bow;
       path.setAttribute('d', 'M' + e.x1 + ',' + e.y1 + ' Q' + cx + ',' + cy + ' ' + e.x2 + ',' + e.y2);
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', e.type === 'supersedes' ? 'var(--warn)' : 'var(--border)');
+      path.setAttribute('stroke', e.type === 'supersedes' ? 'var(--warn-mark)' : 'var(--track)');
       path.setAttribute('stroke-width', e.type === 'supersedes' ? '1.5' : '1');
       if (e.type === 'supersedes') path.setAttribute('stroke-dasharray', '4 3');
-      path.setAttribute('opacity', '0');
       view.appendChild(path);
-      setTimeout(function() {
-        path.style.transition = 'opacity .6s ease';
-        path.setAttribute('opacity', e.type === 'supersedes' ? '.6' : '.32');
-      }, Math.min(i * 9, 1400));
     });
 
-    layout.nodes.forEach(function(n, i) {
+    layout.nodes.forEach(function(n) {
       var g = document.createElementNS(NS, 'g');
-      g.setAttribute('opacity', '0');
-
       var c = document.createElementNS(NS, 'circle');
       c.setAttribute('cx', n.x); c.setAttribute('cy', n.y);
       c.setAttribute('r', n.r);
       c.setAttribute('fill', colour(n));
-      c.setAttribute('opacity', n.kind === 'memory' ? '.95' : '.45');
-      if (n.kind === 'memory' && n.active) {
-        c.setAttribute('stroke', 'var(--ok)');
-        c.setAttribute('stroke-opacity', '.25');
-        c.setAttribute('stroke-width', '6');
-      }
+      // A ring in the ground colour keeps touching nodes apart; a retired
+      // memory is hollow, so its state does not rest on colour alone.
+      var retired = n.kind === 'memory' && !n.active;
+      c.setAttribute('stroke', retired ? 'var(--warn-mark)' : 'var(--ground)');
+      c.setAttribute('stroke-width', '2');
       var title = document.createElementNS(NS, 'title');
       title.textContent = (n.kind === 'memory'
         ? (n.active ? 'memory' : 'memory (superseded)') : 'session chunk')
@@ -1614,17 +1681,19 @@
         // Halo behind the text so a label crossing a link stays readable.
         [true, false].forEach(function(isHalo) {
           var label = document.createElementNS(NS, 'text');
-          label.setAttribute('x', n.x + n.r + 6);
+          // Near the right edge the label reads back into the frame.
+          var flip = n.x > width - 170;
+          label.setAttribute('x', flip ? n.x - n.r - 6 : n.x + n.r + 6);
+          if (flip) label.setAttribute('text-anchor', 'end');
           label.setAttribute('y', n.y + 3.5);
-          label.setAttribute('font-size', n.kind === 'memory' ? '11.5' : '10.5');
-          label.setAttribute('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace');
+          label.setAttribute('font-size', '12');
           if (isHalo) {
-            label.setAttribute('stroke', 'var(--bg)');
+            label.setAttribute('stroke', 'var(--ground)');
             label.setAttribute('stroke-width', '3.5');
             label.setAttribute('stroke-linejoin', 'round');
             label.setAttribute('fill', 'none');
           } else {
-            label.setAttribute('fill', n.kind === 'memory' ? 'var(--text)' : 'var(--text-muted)');
+            label.setAttribute('fill', n.kind === 'memory' ? 'var(--ink)' : 'var(--ink-3)');
           }
           label.textContent = n.label;
           g.appendChild(label);
@@ -1632,19 +1701,20 @@
       }
 
       view.appendChild(g);
-      setTimeout(function() {
-        g.style.transition = 'opacity .5s ease';
-        g.setAttribute('opacity', '1');
-      }, Math.min(i * 7, 1100));
     });
   }
+
+  // The 30s poll must not throw away what the reader is looking at: it keeps
+  // the chosen project, and an unchanged graph is not redrawn, so zoom and pan
+  // survive.
+  var provDrawn = null;
 
   function loadProvenance(project) {
     var dens = document.getElementById('prov-density');
     var limit = dens ? dens.value : 30;
     var url = '/api/provenance?limit=' + encodeURIComponent(limit) +
               (project ? ('&project=' + encodeURIComponent(project)) : '');
-    api(url).then(function(data) {
+    return api(url).then(function(data) {
       var sel = document.getElementById('prov-project');
       if (sel && !sel.dataset.filled) {
         (data.projects || []).forEach(function(p) {
@@ -1669,23 +1739,18 @@
           if (g && g.__resetView) g.__resetView();
         });
       }
+      if (sel) sel.hidden = !(data.projects || []).length;
       if (sel && data.project) sel.value = data.project;
 
       var s = data.stats || {};
       var kpis = document.getElementById('prov-kpis');
       if (kpis) {
         kpis.innerHTML = '';
-        [['Session chunks', fmt(s.chunks || 0), 'var(--text-muted)'],
-         ['Distilled memories', fmt(s.memories || 0), 'var(--ok)'],
-         ['Retired as superseded', fmt(s.retired || 0), 'var(--warn)'],
-         ['Chunks per memory', (s.compression_ratio || 0) + '×', 'var(--accent)']
-        ].forEach(function(row) {
-          var d = el('div', { class: 'kpi' });
-          d.style.setProperty('--kpi-accent', row[2]);
-          d.innerHTML = '<div class="kpi-label">' + esc(row[0]) + '</div>' +
-                        '<div class="kpi-value">' + esc(String(row[1])) + '</div>';
-          kpis.appendChild(d);
-        });
+        [['Session chunks', fmt(s.chunks || 0)],
+         ['Distilled memories', fmt(s.memories || 0)],
+         ['Retired as superseded', fmt(s.retired || 0)],
+         ['Chunks per memory', (s.compression_ratio || 0) + '×']
+        ].forEach(function(row) { kpis.appendChild(figure(row[0], row[1])); });
       }
       var sum = document.getElementById('prov-summary');
       if (sum) {
@@ -1694,8 +1759,13 @@
           fmt((s.memories || 0)) + ' memories';
       }
       var svg = document.getElementById('prov-graph');
-      if (svg) renderProvenanceGraph(svg, data);
-    }).catch(function() {});
+      var drawn = JSON.stringify([data.nodes, data.edges, svg && svg.clientWidth]);
+      if (svg && drawn !== provDrawn) {
+        provDrawn = drawn;
+        renderProvenanceGraph(svg, data);
+      }
+      stampUpdated();
+    }).catch(function(e) { console.warn(e); });
   }
 
   /* ── Overview renderers ────────────────────────────────── */
@@ -1842,7 +1912,7 @@
 
     var lifetimeSaved = life.tokens_saved || 0;
     document.getElementById('cum-saved-big').textContent = fmt(lifetimeSaved);
-    renderEquityChart('savings-equity', series, 'cumulative_saved', '#7aa06d');
+    renderEquityChart('savings-equity', series, 'cumulative_saved');
 
     var realized = compression && compression.realized;
     if (subEl) {
@@ -1893,7 +1963,7 @@
       for (var i = series.length - 1; i >= 0; i--) {
         if ((series[i].tokens_saved || 0) > 0) { lastActive = series[i].day; break; }
       }
-      var base = '30d equity curve · all proxied agents';
+      var base = 'Last 30d · all proxied agents';
       if (!lastActive) {
         metaEl.textContent = base + ' · no proxied traffic in this window';
       } else {
@@ -1937,6 +2007,18 @@
     }
   }
 
+  // The bar shows the 30-day window only, matching the rate beside it. The
+  // lifetime total above it is a different population and is never drawn here.
+  function renderHeroScale(compression) {
+    var r = (compression && compression.realized) || {};
+    var sent = r.tokens_after || 0;
+    var saved = Math.max(0, (r.tokens_before || 0) - sent);
+    var any = (r.tokens_before || 0) > 0;
+    setScale(document.getElementById('hero-scale'), saved, sent);
+    document.getElementById('hero-scale-saved').textContent = any ? fmt(saved) + ' saved' : 'Saved';
+    document.getElementById('hero-scale-sent').textContent = any ? fmt(sent) + ' sent' : 'Sent';
+  }
+
   var SAVINGS_VALUE = null;
   var SB_PERIOD = 'daily';
   var SB_HEADS = { daily: 'Day', weekly: 'Week', monthly: 'Month' };
@@ -1957,7 +2039,7 @@
     var rate = readTokenRatePerM();
 
     Array.prototype.forEach.call(document.querySelectorAll('.sb-tab'), function(btn) {
-      btn.setAttribute('aria-selected', btn.dataset.period === SB_PERIOD ? 'true' : 'false');
+      btn.setAttribute('aria-pressed', btn.dataset.period === SB_PERIOD ? 'true' : 'false');
     });
     document.getElementById('sb-period-head').textContent = SB_HEADS[SB_PERIOD] || 'Period';
 
@@ -1970,11 +2052,7 @@
        ['Per week', fmt(Math.round(stats.per_week.tokens)), '≈ ' + fmtUsd(stats.per_week.usd)],
        ['Best day', fmt(stats.best.tokens), stats.best.bucket + ' · ≈ ' + fmtUsd(stats.best.usd)]
       ].forEach(function(t) {
-        var tile = el('div', { class: 'sb-stat' });
-        tile.innerHTML = '<div class="sb-stat-label">' + esc(t[0]) + '</div>'
-          + '<div class="sb-stat-value">' + esc(t[1]) + '</div>'
-          + '<div class="sb-stat-sub">' + esc(t[2]) + '</div>';
-        statsEl.appendChild(tile);
+        statsEl.appendChild(figure(t[0], t[1], t[2]));
       });
     }
 
@@ -1988,23 +2066,31 @@
     });
     var body = document.getElementById('sb-body');
     body.innerHTML = '';
-    withCum.reverse().forEach(function(r) {
+    withCum.reverse();
+    var sbKey = 'sb-' + SB_PERIOD;
+    visibleRows(withCum, sbKey).forEach(function(r) {
       var tr = el('tr');
-      tr.innerHTML = '<td>' + esc(r.bucket) + '</td>'
+      tr.innerHTML = '<td class="nowrap">' + esc(r.bucket) + '</td>'
         + '<td class="num">' + fmt(r.tokens) + '</td>'
         + '<td class="num">' + fmtUsd(r.usd) + '</td>'
         + '<td class="num dim">' + fmt(r.cum) + ' · ' + fmtUsd(r.cumUsd) + '</td>';
       body.appendChild(tr);
     });
+    appendShowAllRow(body, sbKey, withCum.length, 4,
+                     function() { renderSavingsBreakdown(null); });
 
     var models = document.getElementById('sb-models');
     models.innerHTML = '';
+    var topModel = Math.max.apply(null, (v.models || []).map(function(m) {
+      return m.tokens_saved;
+    }).concat([1]));
     (v.models || []).forEach(function(m) {
       var p = m.price;
       var usd = p ? m.usd : m.tokens_saved * rate / 1e6;
       var tr = el('tr');
       tr.innerHTML = '<td class="model' + (m.model ? '' : ' dim') + '">'
-          + esc(m.model || 'not recorded') + '</td>'
+          + esc(m.model || 'not recorded')
+          + '<span class="bar" style="width:' + (m.tokens_saved / topModel * 100) + '%"></span></td>'
         + '<td class="num">' + fmt(m.tokens_saved) + '</td>'
         + '<td class="num' + (p ? '' : ' dim') + '">'
           + (p ? '$' + p.input_per_m + (p.source === 'config' ? ' (yours)' : '')
@@ -2020,8 +2106,8 @@
     var pill = document.getElementById('hero-recall-pill');
     if (!pill) return;
     var copy = recallPillCopy(verdict);
-    pill.textContent = copy.text;
-    pill.className = 'kind-' + copy.kind;
+    document.getElementById('hero-recall-text').textContent = copy.text;
+    pill.className = 'text-btn kind-' + copy.kind;
   }
 
   function bindHeroRateEdit() {
@@ -2079,68 +2165,20 @@
         fmt(data.avg_input_per_turn_with_recall) + ' with · ' +
         fmt(data.avg_input_per_turn_without_recall) + ' without';
       document.getElementById('e-sessions-sub').textContent =
-        data.sessions_with_recall + ' with · ' + data.sessions_without_recall + ' without';
+        '· ' + data.sessions_with_recall + ' with · ' + data.sessions_without_recall + ' without';
     }
     var banner = document.getElementById('efficiency-gain-banner');
     if (data.efficiency_gain_pct > 0 && data.sessions_with_recall >= 3 && data.sessions_without_recall >= 3) {
       document.getElementById('eg-value').textContent = data.efficiency_gain_pct + '% fewer';
       document.getElementById('eg-desc').textContent = 'input tokens/turn with active recall vs. without';
-      banner.style.display = 'block';
+      banner.style.display = '';
     }
   }
 
   function renderTrend(data) {
-    var container = document.getElementById('trend-chart');
-    var tip = document.getElementById('trend-tip');
-    container.innerHTML = '';
-    if (tip) tip.style.display = 'none';
-    if (!data || !data.length) {
-      container.innerHTML = '<div class="empty-state" style="height:140px;display:flex;align-items:center;justify-content:center;">No recall data yet</div>';
-      document.getElementById('chart-total').textContent = '0';
-      return;
-    }
-    var total = 0, maxRecalls = 1;
-    data.forEach(function(d) {
-      total += d.recalls;
-      if (d.recalls > maxRecalls) maxRecalls = d.recalls;
-    });
+    var total = (data || []).reduce(function(n, d) { return n + d.recalls; }, 0);
     document.getElementById('chart-total').textContent = fmt(total);
-
-    function placeTip(group, html) {
-      if (!tip) return;
-      tip.innerHTML = html;
-      tip.style.display = 'block';
-      var rect = group.getBoundingClientRect();
-      var tw = tip.offsetWidth || 120;
-      var th = tip.offsetHeight || 36;
-      var left = rect.left + rect.width / 2 - tw / 2;
-      left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
-      var top = rect.top - th - 8;
-      if (top < 8) top = rect.bottom + 8;
-      tip.style.left = left + 'px';
-      tip.style.top = top + 'px';
-    }
-
-    data.forEach(function(d) {
-      var totalCells = Math.max(1, Math.round((d.recalls / maxRecalls) * 28));
-      var hitCells = d.recalls > 0 ? Math.round(((d.hits || 0) / d.recalls) * totalCells) : 0;
-      var missCells = Math.max(0, totalCells - hitCells);
-      var group = el('div', { class: 'bar-group' });
-      var cells = '';
-      for (var i = 0; i < hitCells; i++) cells += '<div class="bar-cell bar-cell-hit"></div>';
-      for (var j = 0; j < missCells; j++) cells += '<div class="bar-cell bar-cell-miss"></div>';
-      group.innerHTML =
-        '<div class="bar-stack">' + cells + '</div>' +
-        '<div class="bar-label">' + d.day.slice(5) + '</div>';
-      var tipHtml = '<strong>' + esc(d.day) + '</strong><br>' +
-        d.recalls + ' recalls · ' + (d.hits || 0) + ' hits';
-      group.addEventListener('mouseenter', function() { placeTip(group, tipHtml); });
-      group.addEventListener('mousemove', function() { placeTip(group, tipHtml); });
-      group.addEventListener('mouseleave', function() {
-        if (tip) tip.style.display = 'none';
-      });
-      container.appendChild(group);
-    });
+    renderRecallColumns('trend-chart', data);
   }
 
   function renderAgentBreakdown(data) {
@@ -2155,17 +2193,16 @@
       if (knownAgents.indexOf(a) === -1) knownAgents.push(a);
     });
     renderTabs();
+    var top = Math.max.apply(null, data.map(function(r) { return r.recalls; }).concat([1]));
     data.forEach(function(row) {
       var agent = row.agent || 'claude';
-      var color = AGENT_COLORS[agent] || 'var(--text-muted)';
       var hitRate = row.recalls > 0 ? ((row.hits / row.recalls) * 100) : 0;
-      var tile = el('div', { class: 'agent-tile' });
-      tile.innerHTML =
-        '<div class="name" style="color:' + color + '">' + esc(agentLabel(agent)) + '</div>' +
-        '<div class="val">' + fmt(row.recalls) + '</div>' +
-        '<div class="sub">' + fmtPct(hitRate) + ' hit · ' + fmtMs(row.avg_latency) + '</div>';
-      tile.addEventListener('click', function() { switchPane(agent); });
-      grid.appendChild(tile);
+      grid.appendChild(meterRow({
+        name: agentLabel(agent), share: row.recalls / top, relative: true,
+        value: fmt(row.recalls),
+        sub: fmtPct(hitRate) + ' hit · ' + fmtMs(row.avg_latency),
+        onClick: function() { switchPane(agent); },
+      }));
     });
   }
 
@@ -2187,16 +2224,12 @@
       // An unjudged bucket is not a failing one. Showing 0% for "nothing has
       // been graded yet" is the confusion this panel exists to end.
       var graded = (t.judged || 0) > 0;
-      var tile = el('div', { class: 'agent-tile' });
-      tile.innerHTML =
-        '<div class="name">' + esc(spec[0]) + '</div>' +
-        '<div class="val" style="color:' + (graded ? 'var(--ok)' : 'var(--text-muted)') + '">' +
-          (graded ? t.use_rate + '%' : 'not yet graded') + '</div>' +
-        '<div class="sub">' +
-          (graded ? fmt(t.used || 0) + ' of ' + fmt(t.judged) + ' judged'
-                  : fmt(t.pending || 0) + ' awaiting a verdict') +
-          ' · ' + esc(spec[2]) + '</div>';
-      grid.appendChild(tile);
+      grid.appendChild(meterRow({
+        name: spec[0], share: graded ? t.use_rate / 100 : null, muted: !graded,
+        value: graded ? t.use_rate + '%' : 'not yet graded',
+        sub: (graded ? fmt(t.used || 0) + ' of ' + fmt(t.judged) + ' judged'
+                     : fmt(t.pending || 0) + ' awaiting a verdict') + ' · ' + spec[2],
+      }));
     });
 
     var body = document.getElementById('cross-tool-body');
@@ -2207,11 +2240,11 @@
       tr.innerHTML =
         '<td>' + esc(p.reader) + '</td>' +
         '<td>' + esc(p.writer) +
-          (p.cross_tool ? ' <span style="color:var(--accent);font-size:10px">CROSS</span>' : '') + '</td>' +
-        '<td style="text-align:right">' + fmt(p.used || 0) + '</td>' +
-        '<td style="text-align:right">' + fmt(p.judged || 0) + '</td>' +
-        '<td style="text-align:right">' + (graded ? p.use_rate + '%' : '—') + '</td>' +
-        '<td style="text-align:right;color:var(--text-muted)">' + fmt(p.pending || 0) + '</td>';
+          (p.cross_tool ? ' <strong>· cross</strong>' : '') + '</td>' +
+        '<td class="num">' + fmt(p.used || 0) + '</td>' +
+        '<td class="num">' + fmt(p.judged || 0) + '</td>' +
+        '<td class="num">' + (graded ? p.use_rate + '%' : '—') + '</td>' +
+        '<td class="num dim">' + fmt(p.pending || 0) + '</td>';
       body.appendChild(tr);
     });
 
@@ -2230,10 +2263,10 @@
       var tr = el('tr');
       tr.innerHTML =
         '<td>' + esc(p.project) + '</td>' +
-        '<td style="color:' + (p.shared ? 'var(--text)' : 'var(--text-muted)') + '">' +
+        '<td' + (p.shared ? '' : ' class="dim"') + '>' +
           esc((p.agents || []).join(', ')) + '</td>' +
-        '<td style="text-align:right">' + (p.cross_tool ? fmt(p.cross_tool) : '—') + '</td>' +
-        '<td style="text-align:right;color:var(--text-muted)">' + fmt(p.same_tool || 0) + '</td>';
+        '<td class="num">' + (p.cross_tool ? fmt(p.cross_tool) : '—') + '</td>' +
+        '<td class="num dim">' + fmt(p.same_tool || 0) + '</td>';
       pbody.appendChild(tr);
     });
 
@@ -2270,17 +2303,17 @@
     [['hook', 'Hook path', 'before it enters the transcript'],
      ['proxy', 'Proxy path', 'rewrites conversation history']].forEach(function(spec) {
       var t = totals[spec[0]] || {};
-      var tile = el('div', { class: 'agent-tile' });
-      tile.innerHTML =
-        '<div class="name">' + esc(spec[1]) + '</div>' +
-        '<div class="val" style="color:var(--ok)">' + (t.pct_saved != null ? t.pct_saved : 0) + '%</div>' +
-        '<div class="sub">' + fmt(t.tokens_saved || 0) + ' tokens saved · ' + esc(spec[2]) + '</div>';
-      grid.appendChild(tile);
+      grid.appendChild(meterRow({
+        name: spec[1], share: (t.pct_saved || 0) / 100,
+        value: (t.pct_saved != null ? t.pct_saved : 0) + '%',
+        sub: fmt(t.tokens_saved || 0) + ' tokens saved · ' + spec[2],
+      }));
     });
 
     var body = document.getElementById('savings-periods-body');
     body.innerHTML = '';
-    rows.slice().reverse().forEach(function(r) {
+    var spKey = 'sp-' + SAVINGS_PERIOD;
+    visibleRows(rows.slice().reverse(), spKey).forEach(function(r) {
       var h = r.hook || {}, p = r.proxy || {};
       var total = (h.tokens_saved || 0) + (p.tokens_saved || 0);
       var tr = el('tr');
@@ -2288,18 +2321,20 @@
       var hRate = h.tokens_before ? h.pct_saved + '%' : '–';
       var pRate = p.tokens_before ? p.pct_saved + '%' : '–';
       tr.innerHTML =
-        '<td>' + esc(r.bucket) + '</td>' +
-        '<td style="text-align:right">' + fmt(h.tokens_saved || 0) + '</td>' +
-        '<td style="text-align:right;color:var(--ok)">' + hRate + '</td>' +
-        '<td style="text-align:right">' + fmt(p.tokens_saved || 0) + '</td>' +
-        '<td style="text-align:right;color:var(--ok)">' + pRate + '</td>' +
-        '<td style="text-align:right"><strong>' + fmt(total) + '</strong></td>';
+        '<td class="nowrap">' + esc(r.bucket) + '</td>' +
+        '<td class="num">' + fmt(h.tokens_saved || 0) + '</td>' +
+        '<td class="num">' + hRate + '</td>' +
+        '<td class="num">' + fmt(p.tokens_saved || 0) + '</td>' +
+        '<td class="num">' + pRate + '</td>' +
+        '<td class="num strong">' + fmt(total) + '</td>';
       body.appendChild(tr);
     });
+    appendShowAllRow(body, spKey, rows.length, 6,
+                     function() { renderSavingsPeriods(null); });
 
     document.getElementById('savings-periods-note').textContent = SAVINGS_PERIODS.note || '';
     Array.prototype.forEach.call(document.querySelectorAll('.sp-tab'), function(btn) {
-      btn.style.opacity = (btn.dataset.period === SAVINGS_PERIOD) ? '1' : '0.5';
+      btn.setAttribute('aria-pressed', btn.dataset.period === SAVINGS_PERIOD ? 'true' : 'false');
     });
   }
 
@@ -2312,25 +2347,17 @@
     section.style.display = '';
     agents.forEach(function(row) {
       var agent = row.agent || 'unknown';
-      var color = AGENT_COLORS[agent] || 'var(--text-muted)';
-      var tile = el('div', { class: 'agent-tile' });
-      var pane = agent;
       // Below the sample floor the totals are real but the ratio is not a
       // rate, so the headline shows the request count instead of a percentage.
-      var headline = row.low_sample
-        ? '<div class="val" style="color:var(--text-muted)">' + fmt(row.requests) + ' req</div>'
-        : '<div class="val" style="color:var(--ok)">' + row.pct_saved + '%</div>';
-      var sub = row.low_sample
-        ? fmt(row.tokens_before) + ' → ' + fmt(row.tokens_after) + ' · sample too small'
-        : fmt(row.tokens_before) + ' → ' + fmt(row.tokens_after) + ' · ' + fmt(row.requests) + ' req';
-      tile.innerHTML =
-        '<div class="name" style="color:' + color + '">' + esc(agentLabel(agent)) + '</div>' +
-        headline +
-        '<div class="sub">' + esc(sub) + '</div>';
-      tile.addEventListener('click', function() {
-        if (CORE_AGENTS.indexOf(pane) !== -1 || knownAgents.indexOf(pane) !== -1) switchPane(pane);
-      });
-      grid.appendChild(tile);
+      var low = !!row.low_sample;
+      var known = CORE_AGENTS.indexOf(agent) !== -1 || knownAgents.indexOf(agent) !== -1;
+      grid.appendChild(meterRow({
+        name: agentLabel(agent), share: low ? null : row.pct_saved / 100, muted: low,
+        value: low ? fmt(row.requests) + ' req' : row.pct_saved + '%',
+        sub: fmt(row.tokens_before) + ' → ' + fmt(row.tokens_after) +
+          (low ? ' · sample too small' : ' · ' + fmt(row.requests) + ' req'),
+        onClick: known ? function() { switchPane(agent); } : null,
+      }));
     });
   }
 
@@ -2396,17 +2423,16 @@
         ? '<span class="badge badge-global">Global</span>'
         : esc(row.project);
       var negHtml = neg > 0
-        ? '<span style="color:var(--error);font-weight:600;">' + neg + '</span>'
-        : '<span style="color:var(--text-muted);">0</span>';
+        ? '<strong>' + neg + '</strong>' : '<span class="dim">0</span>';
       var tr = el('tr', {});
       tr.innerHTML =
-        '<td class="truncate" style="max-width:240px" title="' + esc(row.preview) + '">' + esc(row.preview) + '</td>' +
+        '<td class="truncate" title="' + esc(row.preview) + '">' + esc(row.preview) + '</td>' +
         '<td>' + projLabel + '</td>' +
-        '<td class="mono" style="color:var(--text-muted)">' + esc(row.mem_type || row.kind) + '</td>' +
-        '<td>' + (row.recall_count || 0) + '</td>' +
-        '<td style="color:var(--ok)">' + (row.use_count || 0) + '</td>' +
-        '<td>' + negHtml + '</td>' +
-        '<td class="mono">' + fmtScore(score) + '</td>' +
+        '<td class="dim">' + esc(row.mem_type || row.kind) + '</td>' +
+        '<td class="num">' + (row.recall_count || 0) + '</td>' +
+        '<td class="num">' + (row.use_count || 0) + '</td>' +
+        '<td class="num">' + negHtml + '</td>' +
+        '<td class="num">' + fmtScore(score) + '</td>' +
         '<td><div class="quality-bar"><div class="quality-fill ' + barClass + '" style="width:' + barWidth + '%;"></div></div></td>';
       tbody.appendChild(tr);
     });
@@ -2424,11 +2450,9 @@
       return 0;
     });
     document.querySelectorAll('th.sortable').forEach(function(th) {
-      var icon = th.querySelector('.sort-icon');
-      if (!icon) return;
       if (th.dataset.col === sortCol) {
-        icon.textContent = sortDir === 'asc' ? '↑' : '↓';
-      } else icon.textContent = '↕';
+        th.setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending');
+      } else th.removeAttribute('aria-sort');
     });
     var tbody = document.getElementById('projects-body');
     tbody.innerHTML = '';
@@ -2450,23 +2474,23 @@
       if (projectFilter === row.project) tr.classList.add('selected');
       var isGlobal = row.project === '_global';
       var projCell = isGlobal
-        ? '<td><span class="badge badge-global">Global</span></td>'
-        : '<td class="truncate mono" title="' + esc(row.project) + '">' + esc(row.project) + '</td>';
+        ? '<td><button type="button" class="row-btn badge badge-global">Global</button></td>'
+        : '<td title="' + esc(row.project) + '"><button type="button" class="row-btn truncate">' + esc(row.project) + '</button></td>';
       if (isRecallMode) {
         tr.innerHTML = projCell +
-          '<td>' + fmt(row.recalls) + '</td><td>' + fmt(row.tokens) + '</td>' +
-          '<td>' + fmtScore(row.avg_score) + '</td>' +
-          '<td style="color:var(--ok)">' + (row.ok_count || 0) + '</td>' +
-          '<td>' + (row.no_hits_count || 0) + '</td>' +
-          '<td style="color:var(--warn)">' + (row.extractive_count || 0) + '</td>';
+          '<td class="num">' + fmt(row.recalls) + '</td><td class="num">' + fmt(row.tokens) + '</td>' +
+          '<td class="num">' + fmtScore(row.avg_score) + '</td>' +
+          '<td class="num">' + (row.ok_count || 0) + '</td>' +
+          '<td class="num">' + (row.no_hits_count || 0) + '</td>' +
+          '<td class="num">' + (row.extractive_count || 0) + '</td>';
       } else {
         var hasMemories = (row.memories || 0) > 0;
         var badgeCls = isGlobal ? 'badge-global' : (hasMemories ? 'badge-ok' : 'badge-extractive');
         var status = isGlobal ? 'Global' : (hasMemories ? 'Active' : 'Ingested');
         tr.innerHTML = projCell +
-          '<td>' + fmt(row.chunks || 0) + '</td><td>' + fmt(row.memories || 0) + '</td>' +
-          '<td>' + fmt(row.total_tokens || 0) + '</td>' +
-          '<td><span class="badge ' + badgeCls + '">' + status + '</span></td><td></td><td></td>';
+          '<td class="num">' + fmt(row.chunks || 0) + '</td><td class="num">' + fmt(row.memories || 0) + '</td>' +
+          '<td class="num">' + fmt(row.total_tokens || 0) + '</td>' +
+          '<td class="num"><span class="badge ' + badgeCls + '">' + status + '</span></td><td></td><td></td>';
       }
       tr.addEventListener('click', function() {
         projectFilter = projectFilter === row.project ? null : row.project;
@@ -2493,7 +2517,7 @@
     bar.innerHTML = '';
     if (projectFilter) {
       var pill = el('div', { class: 'filter-pill' },
-        esc(projectFilter === '_global' ? 'Global' : projectFilter) + ' <button title="Clear">×</button>');
+        esc(projectFilter === '_global' ? 'Global' : projectFilter) + ' <button type="button">Clear</button>');
       pill.querySelector('button').addEventListener('click', function() {
         projectFilter = null; loadRecalls(); renderProjects(projectsData);
       });
@@ -2509,14 +2533,14 @@
     visibleRows(recallRows, 'recalls').forEach(function(row) {
       var tr = el('tr', {});
       tr.innerHTML =
-        '<td class="mono" style="color:var(--text-muted);white-space:nowrap">' + relativeTime(row.timestamp) + '</td>' +
-        '<td>' + agentBadge(row.agent) + '</td>' +
-        projectCell(row.project, 'truncate mono') +
-        '<td class="truncate" style="max-width:220px" title="' + esc(row.query_preview) + '">' + esc(row.query_preview) + '</td>' +
-        '<td>' + (row.hits_count || 0) + '</td>' +
-        '<td>' + fmtScore(row.top_score) + '</td>' +
-        '<td>' + fmt(row.tokens_injected) + '</td>' +
-        '<td class="mono">' + fmtMs(row.latency_ms) + '</td>' +
+        '<td class="dim nowrap">' + relativeTime(row.timestamp) + '</td>' +
+        '<td class="nowrap">' + esc(agentLabel(row.agent)) + '</td>' +
+        projectCell(row.project, 'truncate') +
+        '<td class="truncate" title="' + esc(row.query_preview) + '">' + esc(row.query_preview) + '</td>' +
+        '<td class="num">' + (row.hits_count || 0) + '</td>' +
+        '<td class="num">' + fmtScore(row.top_score) + '</td>' +
+        '<td class="num">' + fmt(row.tokens_injected) + '</td>' +
+        '<td class="num">' + fmtMs(row.latency_ms) + '</td>' +
         '<td>' + badge(row.status) + '</td>';
       tbody.appendChild(tr);
     });
@@ -2574,6 +2598,8 @@
     var banner = document.getElementById('banner');
     var msg = document.getElementById('banner-msg');
     var status = h.onboarding_status;
+    var title = document.getElementById('banner-title');
+    if (title) title.textContent = status === 'full' ? 'Needs attention' : 'Getting started';
     if (status === 'full') {
       // Onboarding being complete is not the same as the thing still working.
       var stale = idlePathWarning(h);
@@ -2621,12 +2647,11 @@
 
   function renderROITrend(data) {
     var container = document.getElementById('roi-sparkline');
-    if (!container || !data || !data.length) return;
+    if (!container || !container.clientWidth || !data || !data.length) return;
     var mapped = data.map(function(d) {
       return { day: d.day, cumulative_saved: d.reduction_pct };
     });
-    renderEquityChart('roi-sparkline', mapped, 'cumulative_saved',
-      (data[data.length - 1].reduction_pct >= 0) ? '#2fd67b' : '#e89320');
+    renderEquityChart('roi-sparkline', mapped, 'cumulative_saved', 'var(--ink-2)', '% fewer tool calls');
   }
 
   /* ── Agent pane ────────────────────────────────────────── */
@@ -2645,15 +2670,12 @@
     if (cursorProxied && proxyUp) {
       byokLed.classList.add('on');
       byokDetail.textContent = ':8421 · installed · compress';
-      byokDetail.style.color = 'var(--ok)';
-    } else if (cursorProxied && !proxyUp) {
+          } else if (cursorProxied && !proxyUp) {
       byokLed.classList.add('warn');
       byokDetail.textContent = 'configured but proxy down — memor service restart';
-      byokDetail.style.color = 'var(--warn)';
-    } else {
+          } else {
       byokDetail.textContent = 'not installed';
-      byokDetail.style.color = 'var(--text-muted)';
-    }
+          }
   }
 
   // A desk that only shows recalls cannot tell a contributor from a freeloader.
@@ -2689,7 +2711,7 @@
   }
 
   async function loadAgentPane(agent) {
-    document.getElementById('agent-pane-title').textContent = agentLabel(agent) + ' desk';
+    document.getElementById('agent-pane-title').textContent = agentLabel(agent);
     var deskHealth = document.getElementById('ap-desk-health');
     if (agent === 'cursor') {
       try {
@@ -2722,17 +2744,14 @@
 
       renderAgentContribution(data.contribution, agent);
 
-      var trend = (data.recall_trend || []).map(function(d) {
-        return { day: d.day, cumulative_saved: d.recalls };
-      });
-      renderLineChart('ap-recall-chart', trend, 'cumulative_saved', AGENT_COLORS[agent] || 'var(--accent)');
+      renderRecallColumns('ap-recall-chart', data.recall_trend);
 
       var series = data.savings_series || [];
       var cum = series.length ? series[series.length - 1].cumulative_saved : 0;
       document.getElementById('ap-cum-saved').textContent = cum ? fmt(cum) + ' saved' : '–';
       document.getElementById('ap-cum-meta').textContent =
         '30d';
-      renderEquityChart('ap-savings-chart', series, 'cumulative_saved', '#2fd67b');
+      renderEquityChart('ap-savings-chart', series, 'cumulative_saved');
 
       var tbody = document.getElementById('ap-recalls-body');
       tbody.innerHTML = '';
@@ -2743,17 +2762,18 @@
         recalls.forEach(function(row) {
           var tr = el('tr', {});
           tr.innerHTML =
-            '<td class="mono" style="color:var(--text-muted);white-space:nowrap">' + relativeTime(row.timestamp) + '</td>' +
-            projectCell(row.project, 'truncate mono') +
-            '<td class="truncate" style="max-width:240px">' + esc(row.query_preview) + '</td>' +
-            '<td>' + (row.hits_count || 0) + '</td>' +
-            '<td>' + fmtScore(row.top_score) + '</td>' +
-            '<td>' + fmt(row.tokens_injected) + '</td>' +
-            '<td class="mono">' + fmtMs(row.latency_ms) + '</td>' +
+            '<td class="dim nowrap">' + relativeTime(row.timestamp) + '</td>' +
+            projectCell(row.project, 'truncate') +
+            '<td class="truncate" title="' + esc(row.query_preview) + '">' + esc(row.query_preview) + '</td>' +
+            '<td class="num">' + (row.hits_count || 0) + '</td>' +
+            '<td class="num">' + fmtScore(row.top_score) + '</td>' +
+            '<td class="num">' + fmt(row.tokens_injected) + '</td>' +
+            '<td class="num">' + fmtMs(row.latency_ms) + '</td>' +
             '<td>' + badge(row.status) + '</td>';
           tbody.appendChild(tr);
         });
       }
+      stampUpdated();
     } catch (e) {
       console.warn('agent-desk', e);
     }
@@ -2780,8 +2800,14 @@
       var ledger = results[0].status === 'fulfilled' ? results[0].value : null;
       var compression = results[1].status === 'fulfilled' ? results[1].value : null;
       var value = results[2].status === 'fulfilled' ? results[2].value : null;
+      // "Could not ask" is not "nothing saved": leave the last figures up and
+      // let the rail say the server is gone.
+      if (!ledger && SERVER_DOWN) return;
       if (ledger) ledger.value = value;
       renderSavingsHero(ledger, compression);
+      renderHeroScale(compression);
+      var big = document.getElementById('cum-saved-big');
+      big.classList.toggle('empty', big.textContent === '–');
       renderSavingsBreakdown(value);
     } catch (e) { console.warn(e); }
   }
@@ -2838,7 +2864,7 @@
       var matchRate = (o.match_rate != null) ? o.match_rate
         : ((o.matched && o.matched.match_rate) || null);
       headline.textContent = (d > 0 ? '−' : '+') + Math.abs(d).toFixed(1) + '% work';
-      headline.className = 'chart-big ' + (o.verdict === 'saves' ? 'rw-verdict-good' : 'rw-verdict-bad');
+      headline.className = 'chart-big verdict ' + (o.verdict === 'saves' ? 'rw-verdict-good' : 'rw-verdict-bad');
       detail.textContent = (o.verdict === 'saves'
         ? 'Matched episodes with recall used fewer tool calls (project × prompt band).'
         : 'Matched episodes with recall used MORE tool calls (project × prompt band).')
@@ -2846,7 +2872,7 @@
     } else if (o.verdict === 'no_effect') {
       var att = o.matched_att_pct;
       headline.textContent = 'no measurable effect';
-      headline.className = 'chart-big rw-verdict-null';
+      headline.className = 'chart-big verdict rw-verdict-null';
       detail.textContent = 'Matched ATT'
         + (att != null ? ' (' + (att > 0 ? '+' : '') + att.toFixed(1) + '%)' : '')
         + ' did not clear the noise floor after pairing within project × prompt band. '
@@ -2856,7 +2882,7 @@
       var mr = (o.match_rate != null) ? o.match_rate
         : ((o.matched && o.matched.match_rate) || 0);
       headline.textContent = 'not enough data';
-      headline.className = 'chart-big rw-verdict-null';
+      headline.className = 'chart-big verdict rw-verdict-null';
       detail.textContent = 'Needs ≥50 matched pairs and ≥60% match rate. Have '
         + pairs + ' pairs, ' + Math.round(mr * 100) + '% match rate'
         + ' (' + withN + ' with recall, ' + withoutN + ' without).';
@@ -2905,17 +2931,17 @@
     section.style.display = '';
 
     var VERDICT_STYLE = {
-      improved: ['var(--ok)', 'improved'],
-      regressed: ['var(--warn)', 'regressed'],
-      no_effect: ['var(--text-muted)', 'no measurable effect'],
-      too_early: ['var(--text-muted)', 'too early to read'],
-      no_data_yet: ['var(--text-muted)', 'no recalls yet'],
-      retrieval_only: ['var(--text-muted)', 'retrieval only']
+      improved: ['rw-verdict-good', 'improved'],
+      regressed: ['rw-verdict-bad', 'regressed'],
+      no_effect: ['rw-verdict-null', 'no measurable effect'],
+      too_early: ['rw-verdict-null', 'too early to read'],
+      no_data_yet: ['rw-verdict-null', 'no recalls yet'],
+      retrieval_only: ['rw-verdict-null', 'retrieval only']
     };
-    var style = VERDICT_STYLE[d.verdict] || ['var(--text-muted)', d.verdict];
+    var style = VERDICT_STYLE[d.verdict] || ['rw-verdict-null', d.verdict];
     var headline = document.getElementById('rb-headline');
     headline.textContent = style[1];
-    headline.style.color = style[0];
+    headline.className = 'chart-big verdict ' + style[0];
     document.getElementById('rb-meta').textContent =
       d.days_since + 'd since baseline · ' + fmt((d.retrieval.after || {}).recalls || 0) + ' recalls';
 
@@ -2944,8 +2970,7 @@
       var c = (d.episodes || {})[side] || {};
       var cell = el('div', { class: 'rw-cell' });
       var value = c.scored ? (c.gap_pct > 0 ? '+' : '') + c.gap_pct + '%' : '–';
-      cell.innerHTML = '<div class="rw-cell-label">' + side + '</div>'
-        + '<div class="rw-cell-value">' + value + '</div>';
+      cell.innerHTML = '<span class="k">' + side + '</span><span class="v">' + value + '</span>';
       strata.appendChild(cell);
     });
     document.getElementById('rb-note').textContent = d.verdict_text || '';
@@ -2975,15 +3000,24 @@
     // really measures is coverage. Coverage is shown beside it, not folded in.
     if (r.scored) {
       headline.textContent = (cmp.saved_pct || 0).toFixed(1) + '% saved';
-      headline.className = 'chart-big';
+      headline.className = 'chart-big verdict';
     } else {
       headline.textContent = 'not enough requests yet';
-      headline.className = 'chart-big rw-verdict-null';
+      headline.className = 'chart-big verdict rw-verdict-null';
     }
     document.getElementById('cx-meta').textContent =
       'on compressible payloads · ' + (cmp.coverage_pct || 0).toFixed(0)
       + '% of ' + (r.requests || 0).toLocaleString('en-US') + ' requests carried any'
       + ' (' + (r.saved_pct || 0).toFixed(1) + '% blended)';
+
+    var scaleEl = document.getElementById('cx-scale');
+    if (scaleEl) {
+      scaleEl.hidden = !(r.scored && cmp.tokens_before > 0);
+      scaleEl.innerHTML = '<div class="scale-bar" role="img"><i></i><i></i></div>'
+        + '<div class="scale-ends"><span class="key key-saved">' + fmt(cmp.saved || 0) + ' saved</span>'
+        + '<span class="key key-rest">' + fmt(cmp.tokens_after || 0) + ' sent</span></div>';
+      setScale(scaleEl.firstChild, cmp.saved || 0, cmp.tokens_after || 0);
+    }
 
     liveEl.innerHTML = '<span class="' + style[0] + '"><strong>' + style[1]
       + '</strong></span> — ' + (live.detail || '');
@@ -3027,12 +3061,14 @@
 
     typesEl.innerHTML = '';
     var types = r.by_type || {};
+    var topType = Math.max.apply(null, Object.keys(types).map(function(k) { return types[k]; }).concat([1]));
     Object.keys(types).sort(function(a, b) { return types[b] - types[a]; })
       .forEach(function(k) {
         var el = document.createElement('div');
-        el.className = 'rw-cell' + (k.indexOf('code') === 0 ? ' pos' : '');
+        el.className = 'rw-cell';
         el.innerHTML = '<span class="k">' + k + '</span><span class="v">'
-          + types[k].toLocaleString('en-US') + '</span>';
+          + types[k].toLocaleString('en-US') + '</span>'
+          + '<span class="b" style="width:' + (types[k] / topType * 100) + '%"></span>';
         typesEl.appendChild(el);
       });
 
@@ -3069,30 +3105,33 @@
     await Promise.allSettled([
       loadHealth(), loadSavingsHero(), loadProxyStatus(), loadOverviewRecallPill(),
     ]);
-    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+    stampUpdated();
   }
 
   async function refreshMeasure() {
     await Promise.allSettled([
       loadSummary(), loadProjects(), loadRecalls(), loadAgentBreakdown(), loadCrossTool(),
-      loadEfficiency(), loadSessionEfficiency(), loadTrend(), loadROI(), loadROITrend(),
+      loadEfficiency(), loadSessionEfficiency(), loadTrend(),
+      // In order: the sparkline measures a card that loadROI() reveals.
+      loadROI().then(loadROITrend),
       loadQuality(), loadProxySavingsByAgent(), loadRecallWorth(), loadRecallBaseline(),
       loadCompression(), loadSavingsPeriods(),
     ]);
-    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+    stampUpdated();
   }
 
   async function refresh() {
     if (activePane === 'overview') await refreshOverview();
     else if (activePane === 'measure') await refreshMeasure();
-    else if (activePane === 'provenance') await loadProvenance();
+    else if (activePane === 'provenance') await loadProvenance(document.getElementById('prov-project').value);
     else {
       await loadAgentPane(activePane);
-      document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
     }
   }
 
   document.querySelectorAll('th.sortable').forEach(function(th) {
+    th.querySelector('.sort').insertAdjacentHTML('beforeend',
+      '<svg viewBox="0 0 8 12" aria-hidden="true"><path class="up" d="M4 0l4 5H0z"/><path class="down" d="M4 12L0 7h8z"/></svg>');
     th.addEventListener('click', function() {
       if (sortCol === th.dataset.col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
       else { sortCol = th.dataset.col; sortDir = th.dataset.type === 'str' ? 'asc' : 'desc'; }
@@ -3100,9 +3139,13 @@
     });
   });
 
+  // Charts are drawn to the pixel, so redraw them once a resize settles.
+  var resizeTimer = null, lastWidth = window.innerWidth;
   window.addEventListener('resize', function() {
-    if (activePane === 'overview') loadSavingsHero();
-    else loadAgentPane(activePane);
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(refresh, 200);
   });
 
   // Period tabs re-render from data already fetched: switching daily/weekly/
@@ -3111,7 +3154,6 @@
     btn.addEventListener('click', function() {
       SAVINGS_PERIOD = btn.dataset.period;
       renderSavingsPeriods(null);
-      renderCrossTool(null);
     });
   });
 

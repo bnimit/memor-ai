@@ -5,6 +5,7 @@ import time as _time
 from pathlib import Path
 from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from memor.liveness import liveness_summary
 from memor.store.sqlite_store import SqliteStore
 
@@ -64,6 +65,10 @@ def create_app(db_path: str | None = None) -> FastAPI:
         "Pragma": "no-cache",
         "Expires": "0",
     }
+
+    # The page's typeface ships with the package. It used to come from Google
+    # Fonts, which told a third party every time a local-only dashboard opened.
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/", response_class=HTMLResponse)
     def index():
