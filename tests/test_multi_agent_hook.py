@@ -233,7 +233,7 @@ def test_handle_request_kimi_stamped(tmp_path):
 # --- install-hook config generation ---
 
 def test_install_hook_codex(tmp_path):
-    from memor.cli import _install_hook_logic_codex
+    from memor.agents.codex import _install_hook_logic_codex
     hooks_path = tmp_path / "hooks.json"
     _install_hook_logic_codex(hooks_path, "/usr/bin/memor-hook")
     data = json.loads(hooks_path.read_text())
@@ -245,7 +245,7 @@ def test_install_hook_codex(tmp_path):
 
 
 def test_install_hook_codex_keeps_other_handlers_and_is_idempotent(tmp_path):
-    from memor.cli import _install_hook_logic_codex
+    from memor.agents.codex import _install_hook_logic_codex
     hooks_path = tmp_path / "hooks.json"
     other = {"type": "command", "command": "mine"}
     hooks_path.write_text(json.dumps({"hooks": {
@@ -266,9 +266,8 @@ def test_install_hook_codex_keeps_other_handlers_and_is_idempotent(tmp_path):
 
 
 def test_legacy_codex_hook_is_reported_then_removed(tmp_path):
-    from memor.cli import (
-        _remove_legacy_codex_hook, check_registrations, codex_legacy_hooks_path,
-    )
+    from memor.agents.codex import _remove_legacy_codex_hook, codex_legacy_hooks_path
+    from memor.cli import check_registrations
     legacy = codex_legacy_hooks_path(tmp_path)
     legacy.parent.mkdir(parents=True)
     ours = {"command": "/usr/bin/memor-hook", "timeout": 5}
@@ -286,7 +285,7 @@ def test_legacy_codex_hook_is_reported_then_removed(tmp_path):
 
 
 def test_install_hook_copilot(tmp_path):
-    from memor.cli import _install_hook_logic_copilot
+    from memor.agents.copilot import _install_hook_logic_copilot
     hooks_path = tmp_path / "memor.json"
     _install_hook_logic_copilot(hooks_path, "/usr/bin/memor-hook")
     data = json.loads(hooks_path.read_text())
@@ -298,7 +297,7 @@ def test_install_hook_copilot(tmp_path):
 
 
 def test_install_hook_codex_updates_existing(tmp_path):
-    from memor.cli import _install_hook_logic_codex
+    from memor.agents.codex import _install_hook_logic_codex
     hooks_path = tmp_path / "hooks.json"
     hooks_path.write_text(json.dumps({
         "hooks": {"UserPromptSubmit": [{"command": "old-hook", "timeout": 10}]}
@@ -313,7 +312,7 @@ def test_install_hook_codex_updates_existing(tmp_path):
 
 
 def test_install_hook_kimi(tmp_path):
-    from memor.cli import _install_hook_logic_kimi
+    from memor.agents.kimi import _install_hook_logic_kimi
     config_path = tmp_path / "config.toml"
     config_path.write_text(
         'default_model = "kimi-for-coding"\nhooks = []\n\n[loop_control]\nmax = 1\n'
@@ -328,7 +327,7 @@ def test_install_hook_kimi(tmp_path):
 
 
 def test_install_hook_kimi_idempotent(tmp_path):
-    from memor.cli import _install_hook_logic_kimi
+    from memor.agents.kimi import _install_hook_logic_kimi
     config_path = tmp_path / "config.toml"
     _install_hook_logic_kimi(config_path, "/usr/bin/memor-hook")
     _install_hook_logic_kimi(config_path, "/opt/memor-hook")
@@ -338,7 +337,7 @@ def test_install_hook_kimi_idempotent(tmp_path):
 
 
 def test_install_hook_goose(tmp_path):
-    from memor.cli import _install_hook_logic_goose
+    from memor.agents.goose import _install_hook_logic_goose
     plugin_dir = tmp_path / "memor"
     _install_hook_logic_goose(plugin_dir, "/usr/bin/memor-hook")
     plugin = json.loads((plugin_dir / "plugin.json").read_text())
@@ -350,7 +349,7 @@ def test_install_hook_goose(tmp_path):
 
 
 def test_kimi_config_path_prefers_the_kimi_still_maintained(tmp_path):
-    from memor.cli import kimi_config_path
+    from memor.agents.kimi import kimi_config_path
     assert kimi_config_path(tmp_path) == tmp_path / ".kimi-code" / "config.toml"
     (tmp_path / ".kimi").mkdir()
     (tmp_path / ".kimi" / "config.toml").write_text("x = 1\n")

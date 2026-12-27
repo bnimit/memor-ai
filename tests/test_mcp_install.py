@@ -11,7 +11,8 @@ from typer.testing import CliRunner
 
 
 from memor.cli import app
-from memor.mcp_install import MCP_AGENTS, McpConfigError, _edit_goose_yaml, install, uninstall
+from memor.agents.goose import _edit_goose_yaml
+from memor.mcp_install import McpConfigError, install, mcp_agents, uninstall
 
 BIN = "/opt/bin/memor-retrieve-mcp"
 
@@ -42,7 +43,7 @@ def home(tmp_path, monkeypatch):
 
 
 def test_every_agent_is_covered():
-    assert set(FILES) == set(MCP_AGENTS)
+    assert set(FILES) == set(mcp_agents())
 
 
 @pytest.mark.parametrize("agent", FILES)

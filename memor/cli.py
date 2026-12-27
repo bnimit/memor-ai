@@ -90,6 +90,9 @@ MCP TOOLS
   memor install-mcp --agent <name> Just one of them
   memor uninstall-mcp --all        Remove them again
 
+SESSIONS
+  memor check-turns <file>         Check a session file written for ~/.memor/turns
+
 CURSOR
   memor install-proxy --agent cursor   Memory + Shell hooks + BYOK proxy
     --yes                              Accept prompts without asking
@@ -150,6 +153,31 @@ def query(text: str, project: str = typer.Option(None), db: str = typer.Option(s
         typer.echo(f"[{h.score:.3f}] {h.artifact.id} :: {h.artifact.text[:100]}")
     typer.echo(f"-- {len(trace.hits)} hits, {trace.latency_ms:.1f}ms, "
                f"{sum(h.artifact.token_count for h in trace.hits)} tokens")
+
+@app.command("check-turns")
+def check_turns(path: str = typer.Argument(..., help="A .jsonl file of turns")):
+    """Check a session file written for ~/.memor/turns before relying on it."""
+    from memor.ingest.turns import BadTurn, parse_turns, read_turns
+
+    file = Path(path).expanduser()
+    if not file.is_file():
+        typer.echo(f"No such file: {file}", err=True)
+        raise typer.Exit(1)
+    results = list(read_turns(file))
+    bad = [(n, t) for n, t in results if isinstance(t, BadTurn)]
+    arts = parse_turns(file)
+    sessions = {a.meta["session_id"] for a in arts}
+    typer.echo(f"{len(results)} turns: {len(arts)} messages would be stored, from "
+               f"{len(sessions)} session{'s' * (len(sessions) != 1)} in project "
+               f"{', '.join(sorted({a.project for a in arts})) or 'none'}")
+    if len(arts) < len(results) - len(bad):
+        typer.echo("The rest are tool calls, empty, repeated, or too slight to recall.")
+    for number, problem in bad[:10]:
+        typer.echo(f"  line {number} skipped: {problem}", err=True)
+    if bad:
+        typer.echo(f"{len(bad)} lines cannot be read.", err=True)
+        raise typer.Exit(1)
+
 
 @app.command("eval")
 def eval_cmd(cases_path: str, db: str = typer.Option(str(Path.home() / ".memor" / "memor.db")), k: int = 8, fake: bool = False):
@@ -896,111 +924,6 @@ def backfill(
     typer.echo(f"Store now: {chunks} chunks, {memories} memories")
 
 
-def _install_hook_logic(settings_path: Path, hook_command: str) -> None:
-    """Core logic for install-hook, separated for testing."""
-    if settings_path.exists():
-        data = json.loads(settings_path.read_text())
-    else:
-        data = {}
-    hooks = data.setdefault("hooks", {})
-    prompt_hooks = hooks.setdefault("UserPromptSubmit", [])
-    hook_cmd = {"type": "command", "command": hook_command, "timeout": 5000}
-    entry = {"matcher": "", "hooks": [hook_cmd]}
-    existing_idx = None
-    for i, group in enumerate(prompt_hooks):
-        for h in group.get("hooks", []):
-            if "memor-hook" in h.get("command", ""):
-                existing_idx = i
-                break
-        if existing_idx is not None:
-            break
-    if existing_idx is not None:
-        prompt_hooks[existing_idx] = entry
-    else:
-        prompt_hooks.append(entry)
-    settings_path.parent.mkdir(parents=True, exist_ok=True)
-    settings_path.write_text(json.dumps(data, indent=2))
-
-
-def codex_legacy_hooks_path(home: Path | None = None) -> Path:
-    """Where memor used to write the Codex hook. Codex never read it."""
-    return (home or Path.home()) / ".codex" / "hooks" / "hooks.json"
-
-
-def _without_memor_hook(groups: list) -> list:
-    """Hook groups minus memor's handler, keeping everyone else's.
-
-    Handles both shapes: Codex's nested groups, and the flat entries memor
-    itself once wrote.
-    """
-    kept = []
-    for group in groups:
-        if not isinstance(group, dict):
-            kept.append(group)
-            continue
-        if "memor-hook" in str(group.get("command", "")):
-            continue
-        handlers = group.get("hooks")
-        if isinstance(handlers, list):
-            others = [h for h in handlers if not (
-                isinstance(h, dict) and "memor-hook" in str(h.get("command", "")))]
-            if len(others) != len(handlers):
-                if not others:
-                    continue
-                group = {**group, "hooks": others}
-        kept.append(group)
-    return kept
-
-
-def _install_hook_logic_codex(hooks_path: Path, hook_command: str) -> None:
-    """Register the recall hook in Codex's ``~/.codex/hooks.json``.
-
-    Codex takes matcher groups holding typed handlers, as Claude Code does,
-    and drops any other shape without a warning.
-    """
-    if hooks_path.exists():
-        data = json.loads(hooks_path.read_text())
-    else:
-        data = {}
-    hooks = data.setdefault("hooks", {})
-    hooks["UserPromptSubmit"] = _without_memor_hook(
-        hooks.get("UserPromptSubmit") or []) + [
-        {"hooks": [{"type": "command", "command": hook_command, "timeout": 5}]}]
-    hooks_path.parent.mkdir(parents=True, exist_ok=True)
-    hooks_path.write_text(json.dumps(data, indent=2))
-
-
-def _read_prompt_hooks(hooks_path: Path) -> tuple[dict, list]:
-    """The file's data and its UserPromptSubmit groups; empty if unusable."""
-    try:
-        data = json.loads(hooks_path.read_text())
-        groups = data["hooks"]["UserPromptSubmit"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}, []
-    return (data, groups) if isinstance(groups, list) else ({}, [])
-
-
-def _has_memor_hook(hooks_path: Path) -> bool:
-    _, groups = _read_prompt_hooks(hooks_path)
-    return len(_without_memor_hook(groups)) != len(groups)
-
-
-def _remove_legacy_codex_hook(hooks_path: Path) -> None:
-    """Take memor's entry out of the old file; drop the file if it was all ours."""
-    data, groups = _read_prompt_hooks(hooks_path)
-    kept = _without_memor_hook(groups)
-    if len(kept) == len(groups):
-        return
-    if kept:
-        data["hooks"]["UserPromptSubmit"] = kept
-    else:
-        del data["hooks"]["UserPromptSubmit"]
-    if data == {"hooks": {}}:
-        hooks_path.unlink()
-    else:
-        hooks_path.write_text(json.dumps(data, indent=2))
-
-
 #: Marker identifying our PostToolUse handler inside a settings file.
 POSTTOOL_HOOK_MARKER = "memor-posttool-compress"
 
@@ -1108,204 +1031,40 @@ def _uninstall_posttool_compress(settings_path: Path) -> bool:
     return True
 
 
-def _install_hook_logic_copilot(hooks_path: Path, hook_command: str) -> None:
-    if hooks_path.exists():
-        data = json.loads(hooks_path.read_text())
-    else:
-        data = {"version": 1, "hooks": {}}
-    data.setdefault("version", 1)
-    hooks = data.setdefault("hooks", {})
-    prompt_hooks = hooks.setdefault("userPromptSubmitted", [])
-    entry = {"type": "command", "bash": hook_command, "timeoutSec": 5}
-    existing_idx = None
-    for i, h in enumerate(prompt_hooks):
-        if "memor-hook" in h.get("bash", ""):
-            existing_idx = i
-            break
-    if existing_idx is not None:
-        prompt_hooks[existing_idx] = entry
-    else:
-        prompt_hooks.append(entry)
-    hooks_path.parent.mkdir(parents=True, exist_ok=True)
-    hooks_path.write_text(json.dumps(data, indent=2))
-
-
-def _stamp_hook_command(agent: str, hook_command: str) -> str:
-    """Prefix the hook command so memor-hook can label the calling agent."""
-    return f"env MEMOR_HOOK_AGENT={agent} {hook_command}"
-
-
-def kimi_config_paths(home: Path | None = None) -> list[Path]:
-    """The config of each Kimi on this machine: Kimi Code, then kimi-cli.
-
-    kimi-cli is discontinued, and moving to Kimi Code leaves its folder behind,
-    so ``~/.kimi`` existing does not mean it is the one in use.
-    """
-    from memor.ingest.kimi import kimi_code_home
-
-    new = kimi_code_home() if home is None else home / ".kimi-code"
-    old = (home or Path.home()) / ".kimi"
-    return [d / "config.toml" for d in (new, old) if d.is_dir()] or [new / "config.toml"]
-
-
-def kimi_config_path(home: Path | None = None) -> Path:
-    """The config of the Kimi in use."""
-    return kimi_config_paths(home)[0]
-
-
-def _install_hook_logic_kimi(config_path: Path, hook_command: str) -> None:
-    """Add a UserPromptSubmit [[hooks]] entry to Kimi's config.toml."""
-    import re
-
-    stamped = _stamp_hook_command("kimi", hook_command)
-    text = config_path.read_text() if config_path.exists() else ""
-    # Empty `hooks = []` conflicts with [[hooks]] array-of-tables syntax.
-    lines = [
-        line for line in text.splitlines()
-        if line.strip().replace(" ", "") != "hooks=[]"
-    ]
-    text = "\n".join(lines)
-    # Drop any prior memor [[hooks]] block so reinstall is idempotent.
-    parts = re.split(r"(?=^\[\[hooks\]\])", text, flags=re.M)
-    kept: list[str] = []
-    for part in parts:
-        if part.startswith("[[hooks]]") and "memor-hook" in part:
-            continue
-        kept.append(part)
-    text = "".join(kept).rstrip()
-    block = (
-        "[[hooks]]\n"
-        'event = "UserPromptSubmit"\n'
-        f'command = "{stamped}"\n'
-        "timeout = 5\n"
-    )
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    if text:
-        config_path.write_text(text + "\n\n" + block)
-    else:
-        config_path.write_text(block)
-
-
-def _install_hook_logic_goose(plugin_dir: Path, hook_command: str) -> None:
-    """Install an Open Plugins hook plugin under ~/.agents/plugins/memor/."""
-    stamped = _stamp_hook_command("goose", hook_command)
-    plugin_dir.mkdir(parents=True, exist_ok=True)
-    (plugin_dir / "plugin.json").write_text(json.dumps({
-        "name": "memor",
-        "version": "0.1.0",
-        "description": "Memor shared memory recall on every prompt",
-    }, indent=2) + "\n")
-    hooks_dir = plugin_dir / "hooks"
-    hooks_dir.mkdir(exist_ok=True)
-    data = {
-        "hooks": {
-            "UserPromptSubmit": [
-                {
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": stamped,
-                            "timeout": 5,
-                        }
-                    ]
-                }
-            ]
-        }
-    }
-    (hooks_dir / "hooks.json").write_text(json.dumps(data, indent=2) + "\n")
-
-
-def _install_hook_logic_jcode(config_path: Path, hook_command: str) -> None:
-    """Point jcode's turn_end/session_end hooks at memor's ingest trigger.
-
-    jcode's hooks are observers: detached, fire-and-forget, and their stdout is
-    discarded. That rules out recall, which needs to return context into the
-    prompt, but makes them an ideal *ingest* trigger -- a slow ingest cannot
-    delay a turn. ``turn_end`` also carries the session's cwd, which is how a
-    jcode session gets scoped to the right project.
-
-    Written as plain keys inside the existing ``[hooks]`` table, and any prior
-    memor entries are dropped first so reinstalling is idempotent.
-    """
-    import re
-
-    stamped = _stamp_hook_command("jcode", hook_command)
-    text = config_path.read_text() if config_path.exists() else ""
-
-    if "[hooks]" not in text:
-        text = (text.rstrip() + "\n\n[hooks]\n") if text.strip() else "[hooks]\n"
-
-    out: list[str] = []
-    in_hooks = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("["):
-            if in_hooks and stripped != "[hooks]":
-                # Leaving the table: append our keys before the next section.
-                out.append(f'turn_end = "{stamped}"')
-                out.append(f'session_end = "{stamped}"')
-                out.append("")
-                in_hooks = False
-            if stripped == "[hooks]":
-                in_hooks = True
-            out.append(line)
-            continue
-        # Drop any previous memor hook lines so this is idempotent.
-        if in_hooks and re.match(r"^\s*(turn_end|session_end|turn_start)\s*=", line) \
-                and "memor" in line:
-            continue
-        out.append(line)
-
-    if in_hooks:
-        out.append(f'turn_end = "{stamped}"')
-        out.append(f'session_end = "{stamped}"')
-
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text("\n".join(out).rstrip() + "\n")
-
-
-AGENT_CHOICES = [
-    ("claude", "~/.claude/settings.json", "Claude Code"),
-    ("codex", "~/.codex/hooks.json", "Codex CLI"),
-    ("copilot", "~/.copilot/hooks/memor.json", "Copilot CLI"),
-    ("kimi", "~/.kimi-code/config.toml", "Kimi"),
-    ("goose", "~/.agents/plugins/memor/", "Goose"),
-    ("jcode", "~/.jcode/config.toml", "Jcode"),
-]
-
-
-def _prompt_agent() -> str:
-    typer.echo("Which agent do you want to install the recall hook for?\n")
-    for i, (key, _, label) in enumerate(AGENT_CHOICES, 1):
-        typer.echo(f"  {i}. {label}")
-    typer.echo()
-    n = len(AGENT_CHOICES)
-    while True:
-        choice = typer.prompt(f"Choose (1-{n})", default="1")
-        try:
-            idx = int(choice) - 1
-            if 0 <= idx < len(AGENT_CHOICES):
-                return AGENT_CHOICES[idx][0]
-        except ValueError:
-            pass
-        typer.echo(f"Invalid choice. Enter 1-{n}.")
-
-
-def _mcp_targets(agent: str | None, every: bool) -> list[str]:
-    from memor.mcp_install import MCP_AGENTS, detected_agents
-
+def _targets(agent: str | None, every: bool, known: dict, detected) -> list[str]:
+    """The agents a command was asked to act on, or an explanation and exit 1."""
     if every:
-        found = detected_agents()
+        found = detected()
         if not found:
             typer.echo("No supported agent found on this machine.", err=True)
             raise typer.Exit(1)
         return found
-    if agent is None or agent.lower() not in MCP_AGENTS:
+    if agent is None or agent.lower() not in known:
         problem = "Name an agent with --agent, or use --all." if agent is None \
             else f"Unknown agent '{agent}'."
-        typer.echo(f"{problem} Agents: {', '.join(MCP_AGENTS)}", err=True)
+        typer.echo(f"{problem} Agents: {', '.join(known)}", err=True)
         raise typer.Exit(1)
     return [agent.lower()]
+
+
+def _hook_agents() -> dict:
+    from memor.agents import all_agents
+
+    return {a.name: a for a in all_agents() if a.hook}
+
+
+def _prompt_agent(agents: dict) -> str:
+    typer.echo("Which agent do you want to install the recall hook for?\n")
+    names = list(agents)
+    for i, name in enumerate(names, 1):
+        typer.echo(f"  {i}. {agents[name].label}")
+    typer.echo()
+    n = len(names)
+    while True:
+        choice = typer.prompt(f"Choose (1-{n})", default="1")
+        if choice.isdigit() and 1 <= int(choice) <= n:
+            return names[int(choice) - 1]
+        typer.echo(f"Invalid choice. Enter 1-{n}.")
 
 
 @app.command("install-mcp")
@@ -1319,11 +1078,12 @@ def install_mcp(
     and open them itself. Works without the proxy. For jcode, whose hooks
     cannot inject, it is the only way memories arrive.
     """
-    from memor.mcp_install import MCP_AGENTS, install
+    from memor.mcp_install import detected_agents, install, mcp_agents
 
+    agents = mcp_agents()
     failed = False
-    for name in _mcp_targets(agent, every):
-        label = MCP_AGENTS[name].label
+    for name in _targets(agent, every, agents, detected_agents):
+        label = agents[name].label
         try:
             results = install(name)
         except Exception as exc:  # one bad config must not stop the others
@@ -1333,7 +1093,7 @@ def install_mcp(
         for path, changed in results:
             typer.echo(f"{label}: {'registered in' if changed else 'already in'} {path}")
         if any(changed for _, changed in results):
-            typer.echo(f"  {MCP_AGENTS[name].note}")
+            typer.echo(f"  {agents[name].mcp.note}")
     if failed:
         raise typer.Exit(1)
 
@@ -1345,11 +1105,12 @@ def uninstall_mcp(
 ):
     """Remove memor's MCP server from agents, leaving their other servers."""
     from memor.config import is_proxy_agent
-    from memor.mcp_install import MCP_AGENTS, uninstall
+    from memor.mcp_install import detected_agents, mcp_agents, uninstall
 
+    agents = mcp_agents()
     failed = False
-    for name in _mcp_targets(agent, every):
-        label = MCP_AGENTS[name].label
+    for name in _targets(agent, every, agents, detected_agents):
+        label = agents[name].label
         try:
             results = uninstall(name)
         except Exception as exc:
@@ -1368,71 +1129,30 @@ def uninstall_mcp(
 @app.command("install-hook")
 def install_hook(agent: str | None = typer.Option(
         None,
-        help="Agent: claude, codex, copilot, kimi, goose, jcode (interactive if omitted)")):
+        help="Agent: claude, codex, copilot, kimi, goose, jcode (asks if omitted)")):
     """Install the recall hook for a supported coding agent."""
     import shutil
-    agent_keys = {key for key, _, _ in AGENT_CHOICES}
-
+    agents = _hook_agents()
     if agent is None:
-        agent = _prompt_agent()
-    else:
-        agent = agent.lower()
+        agent = _prompt_agent(agents)
+    (name,) = _targets(agent, False, agents, None)
+    hook, label = agents[name].hook, agents[name].label
 
-    if agent not in agent_keys:
-        typer.echo(
-            f"Unknown agent '{agent}'. Choose: {', '.join(sorted(agent_keys))}",
-            err=True)
-        raise typer.Exit(1)
-
-    hook_bin = shutil.which("memor-hook")
+    hook_bin = shutil.which(hook.binary)
     if not hook_bin:
-        typer.echo("Error: 'memor-hook' not found on PATH.", err=True)
+        typer.echo(f"Error: '{hook.binary}' not found on PATH.", err=True)
         typer.echo("  If you installed with pipx: pipx install memor-cli", err=True)
         typer.echo("  If developing locally: pip install -e .", err=True)
         raise typer.Exit(1)
 
-    config_path_str, agent_name = next(
-        (p, n) for k, p, n in AGENT_CHOICES if k == agent
-    )
-    config_path = Path(config_path_str).expanduser()
-
-    if agent == "claude":
-        _install_hook_logic(config_path, hook_bin)
-    elif agent == "codex":
-        _install_hook_logic_codex(config_path, hook_bin)
-        _remove_legacy_codex_hook(codex_legacy_hooks_path())
-    elif agent == "copilot":
-        _install_hook_logic_copilot(config_path, hook_bin)
-    elif agent == "kimi":
-        *others, config_path = kimi_config_paths()
-        for path in (*others, config_path):
-            _install_hook_logic_kimi(path, hook_bin)
-        for path in others:
-            typer.echo(f"Config updated: {path}")
-    elif agent == "goose":
-        _install_hook_logic_goose(config_path, hook_bin)
-    elif agent == "jcode":
-        # jcode's hooks cannot inject context, so they drive ingest instead of
-        # recall, and that needs a different binary.
-        jcode_bin = shutil.which("memor-jcode-hook")
-        if not jcode_bin:
-            typer.echo("Error: 'memor-jcode-hook' not found on PATH.", err=True)
-            typer.echo("  Reinstall memor to pick up the new entry point.", err=True)
-            raise typer.Exit(1)
-        _install_hook_logic_jcode(config_path, jcode_bin)
-        hook_bin = jcode_bin
-
-    typer.echo(f"\nHook installed for {agent_name}: {hook_bin}")
-    typer.echo(f"Config updated: {config_path}")
-    if agent == "codex":
-        typer.echo()
-        typer.echo("Codex runs a hook only once you trust it: start codex, run /hooks,")
-        typer.echo("and approve memor-hook. Until then no memories are recalled.")
-    if agent == "jcode":
-        typer.echo()
-        typer.echo("Note: jcode hooks are observers, so this ingests jcode's work")
-        typer.echo("into memor on every turn. jcode itself is not served recall")
-        typer.echo("through hooks -- its hook stdout is discarded by design.")
+    paths = hook.paths()
+    for path in paths:
+        hook.install(path, hook_bin)
+    typer.echo(f"\nHook installed for {label}: {hook_bin}")
+    for path in paths:
+        typer.echo(f"Config updated: {path}")
+    if hook.after_install:
+        typer.echo(f"\n{hook.after_install}")
     typer.echo()
     typer.echo("Pre-downloading embedding model...")
     try:
@@ -1448,6 +1168,33 @@ def install_hook(agent: str | None = typer.Option(
     typer.echo("     (or foreground: memor daemon)")
     typer.echo("  2. Open the dashboard: memor dashboard")
     typer.echo("  Everything works locally — no API keys needed.")
+
+
+@app.command("uninstall-hook")
+def uninstall_hook(
+    agent: str | None = typer.Option(None, help="Agent to remove the recall hook from"),
+    every: bool = typer.Option(False, "--all", help="Every agent that has it"),
+):
+    """Remove memor's recall hook from agents, leaving their other hooks."""
+    agents = _hook_agents()
+    failed = False
+    for name in _targets(agent, every, agents, lambda: [
+            n for n, a in agents.items() if any(p.exists() for p in a.hook.paths())]):
+        hook, label = agents[name].hook, agents[name].label
+        removed = False
+        for path in hook.paths():
+            try:
+                gone = path.exists() and hook.remove(path)
+            except Exception as exc:  # one bad config must not stop the others
+                failed = True
+                typer.echo(f"{label}: not removed from {path}. {exc}", err=True)
+                continue
+            removed = removed or gone
+            typer.echo(f"{label}: {'removed from' if gone else 'was not in'} {path}")
+        if removed and hook.after_removal:
+            typer.echo(f"  {hook.after_removal}")
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command("install-cursor-compress-hooks")
@@ -2113,6 +1860,8 @@ def install_proxy(
         elif agent == "kimi":
             install_agent_proxy("kimi", port)
             typer.echo(f"\nInstalled Kimi proxy:")
+            from memor.agents.kimi import kimi_config_path
+
             typer.echo(f"  Updated {kimi_config_path()} provider")
             typer.echo(f"  Set base_url=http://127.0.0.1:{port}/v1/...")
             typer.echo(f"  Stamped x-agent: kimi header")
@@ -2278,9 +2027,12 @@ def check_registrations(home: Path | None = None) -> list[str]:
     Earlier versions put the Codex hook and Claude's MCP server in files those
     agents do not read. Both looked installed and neither ever ran.
     """
+    from memor.agents.codex import codex_legacy_hooks_path
+    from memor.agents.hookfiles import has_memor_hook
+
     home = home or Path.home()
     problems: list[str] = []
-    if _has_memor_hook(codex_legacy_hooks_path(home)):
+    if has_memor_hook(codex_legacy_hooks_path(home)):
         problems.append(
             "the Codex hook is in ~/.codex/hooks/hooks.json, which Codex does "
             "not read, so it never runs. Fix: memor install-hook --agent codex")
@@ -2297,11 +2049,35 @@ def check_registrations(home: Path | None = None) -> list[str]:
     return problems
 
 
+def _print_agent_checks(ask: bool) -> None:
+    from memor.agents.check import check_all
+
+    reports = check_all(ask=ask)
+    for r in reports:
+        has = " and ".join(r.parts)
+        if r.problems:
+            for problem in r.problems:
+                fix = f". Fix: {problem.fix}" if problem.fix else ""
+                typer.echo(f"!! {r.agent.label}: {problem.text}{fix}")
+        elif r.confirmed:
+            typer.echo(f"ok {r.agent.label}: {has} in place; it confirms "
+                       + " and ".join(f"the {part}" for part in r.confirmed))
+        else:
+            typer.echo(f"-- {r.agent.label}: {has} in place, not confirmed"
+                       + (f" ({r.note})" if r.note else ""))
+        if r.problems and r.note:
+            typer.echo(f"     {r.note}")
+    if reports:
+        typer.echo("")
+
+
 @app.command("doctor")
 def doctor(
     db: str = typer.Option(str(Path.home() / ".memor" / "memor.db")),
+    ask: bool = typer.Option(True, "--ask/--no-ask", help=(
+        "Run each agent's own command to see whether it loaded memor (takes a few seconds)")),
 ):
-    """Report whether each wired agent is still reading memory.
+    """Report whether each agent has memor loaded and is still reading memory.
 
     Every other command answers "how well is memor working". This one answers
     "is it still running", which fails silently: a dead integration and an
@@ -2311,10 +2087,6 @@ def doctor(
     from memor.store.sqlite_store import SqliteStore, read_dim
 
     db_path = _db_path(db) if db else str(Path.home() / ".memor" / "memor.db")
-    if not Path(db_path).exists():
-        typer.echo("memor: no memory store yet.")
-        return
-
     # Reported before the read table, and regardless of what it says: a broken
     # write path is invisible in read statistics, which is how it survived.
     wiring = check_posttool_wiring(Path.home() / ".claude" / "settings.json")
@@ -2323,7 +2095,11 @@ def doctor(
         typer.echo(f"!! {problem}")
     if wiring:
         typer.echo("")
+    _print_agent_checks(ask)
 
+    if not Path(db_path).exists():
+        typer.echo("memor: no memory store yet.")
+        return
     store = SqliteStore(db_path, dim=read_dim(db_path, 384))
     agents = agent_liveness(store)
     if not agents:

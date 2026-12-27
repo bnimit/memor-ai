@@ -529,7 +529,7 @@ def test_an_idle_recall_hook_is_installed_not_off(tmp_path, monkeypatch):
     settings = tmp_path / ".claude" / "settings.json"
     settings.write_text('{"hooks": {"PostToolUse": "memor-posttool-compress"}}')
     assert status() == (False, False)
-    settings.write_text('{"hooks": {"UserPromptSubmit": "/bin/memor-hook"}}')
+    settings.write_text('{"hooks": {"UserPromptSubmit": [{"hooks": [{"command": "/bin/memor-hook"}]}]}}')
     assert status() == (False, True)
 
 

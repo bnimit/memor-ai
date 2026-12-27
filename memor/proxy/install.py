@@ -408,8 +408,37 @@ def uninstall_agent_proxy(agent: str) -> None:
     handler = AGENT_PROXY_HANDLERS.get(agent)
     if handler is None:
         raise ValueError(f"Unknown agent: {agent}")
+    hooked = _hook_files(agent)
     handler.uninstall()
     _sync_mcp(agent)
+    _sync_hook(agent, hooked)
+
+
+def _hook_files(agent: str) -> list[Path]:
+    from memor.agents import get
+
+    known = get(agent)
+    return known.hook.installed_in() if known and known.hook else []
+
+
+def _sync_hook(agent: str, before: list[Path]) -> None:
+    """Undo what restoring the config backup did to the recall hook.
+
+    The backup may predate the hook, or hold one the user has since removed.
+    """
+    from memor.agents import get
+
+    try:
+        after = _hook_files(agent)
+        hook = get(agent).hook if before != after else None
+        for path in set(after) - set(before):
+            hook.remove(path)
+        for path in set(before) - set(after):
+            binary = shutil.which(hook.binary)
+            if binary:
+                hook.install(path, binary)
+    except Exception as exc:
+        print(f"memor: the {agent} recall hook could not be kept as it was ({exc})")
 
 
 def _sync_mcp(agent: str) -> None:

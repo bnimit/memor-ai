@@ -27,13 +27,8 @@ def backfill_feedback(
     store: SqliteStore,
     *,
     embedder=None,
-    claude_projects_dir: Path | None = None,
-    jcode_sessions_dir: Path | None = None,
-    kimi_sessions_dir: Path | None = None,
-    kimi_json_path: Path | None = None,
-    kimi_code_sessions_dir: Path | None = None,
-    goose_db_path: Path | None = None,
     progress=None,
+    **source_paths: Path | None,
 ) -> int:
     """Grade stranded recalls. Returns the number of verdicts settled.
 
@@ -45,27 +40,9 @@ def backfill_feedback(
     from memor.feedback import analyze_session_feedback, turns_for_unit
     from memor.ingest.sources import default_local_source_paths, scan_all_sources
 
-    defaults = default_local_source_paths()
-    units = scan_all_sources(
-        claude_projects_dir=(claude_projects_dir
-                             if claude_projects_dir is not None
-                             else defaults["claude_projects_dir"]),
-        kimi_sessions_dir=(kimi_sessions_dir
-                           if kimi_sessions_dir is not None
-                           else defaults["kimi_sessions_dir"]),
-        kimi_json_path=(kimi_json_path
-                        if kimi_json_path is not None
-                        else defaults["kimi_json_path"]),
-        kimi_code_sessions_dir=(kimi_code_sessions_dir
-                                if kimi_code_sessions_dir is not None
-                                else defaults["kimi_code_sessions_dir"]),
-        goose_db_path=(goose_db_path
-                       if goose_db_path is not None
-                       else defaults["goose_db_path"]),
-        jcode_sessions_dir=(jcode_sessions_dir
-                            if jcode_sessions_dir is not None
-                            else defaults["jcode_sessions_dir"]),
-    )
+    paths = {**default_local_source_paths(),
+             **{k: v for k, v in source_paths.items() if v is not None}}
+    units = scan_all_sources(**paths)
 
     # Newest first: a stranded recall is far likelier to belong to a recent
     # session, and on a large store this settles most of them early.

@@ -452,24 +452,12 @@ def turns_for_unit(unit) -> list[StampedTurn]:
     return nothing, which leaves their recalls pending -- the same state as
     before, rather than a wrong verdict from a mis-parsed transcript.
     """
-    agent = getattr(unit, "agent", "")
-    path = getattr(unit, "path", None)
+    from memor.agents import get
 
-    if agent == "claude" and path is not None:
-        return stamped_turns_from_claude(path)
-    if agent == "jcode" and path is not None:
-        return stamped_turns_from_jcode(path)
-    if agent == "codex" and path is not None:
-        return stamped_turns_from_codex(path)
-    if agent == "kimi" and path is not None:
-        return stamped_turns_from_kimi(path)
-    if agent == "goose":
-        from memor.ingest.goose import GOOSE_DB_PATH
-
-        session_id = _goose_session_id(unit)
-        if session_id:
-            return stamped_turns_from_goose(GOOSE_DB_PATH, session_id)
-    return []
+    if getattr(unit, "turns", None):
+        return unit.turns()
+    agent = get(unit.agent)
+    return agent.turns(unit) if agent and agent.turns else []
 
 
 def _goose_session_id(unit) -> str:

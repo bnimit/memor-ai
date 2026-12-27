@@ -6,7 +6,8 @@ memor knows nothing about. Installing a hook must add two keys to the existing
 """
 from __future__ import annotations
 
-from memor.cli import AGENT_CHOICES, _install_hook_logic_jcode
+from memor.agents import get
+from memor.agents.jcode import _install_hook_logic_jcode
 
 SAMPLE = """\
 [keybindings]
@@ -28,7 +29,7 @@ def _install(tmp_path, text=SAMPLE, cmd="/usr/local/bin/memor-jcode-hook"):
 
 
 def test_jcode_is_an_installable_agent():
-    assert "jcode" in {k for k, _, _ in AGENT_CHOICES}
+    assert get("jcode").hook
 
 
 def test_adds_hooks_inside_the_existing_table(tmp_path):

@@ -588,18 +588,10 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     def _recall_hook_installed() -> bool:
         """Whether any agent's config registers memor's recall hook."""
-        from memor.cli import AGENT_CHOICES, kimi_config_paths
+        from memor.agents import all_agents
 
-        paths = [Path(p).expanduser() for _, p, _ in AGENT_CHOICES]
-        paths += [*kimi_config_paths(),
-                  Path.home() / ".agents/plugins/memor/hooks/hooks.json"]
-        for path in paths:
-            try:
-                if path.is_file() and "memor-hook" in path.read_text():
-                    return True
-            except (OSError, UnicodeDecodeError):
-                continue
-        return False
+        return any(agent.hook.installed_in() for agent in all_agents()
+                   if agent.hook and agent.hook.binary == "memor-hook")
 
     def _proxy_started_at() -> float | None:
         """When the running proxy came up, or None if it is not answering.

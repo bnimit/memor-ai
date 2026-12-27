@@ -5,7 +5,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from memor.cli import kimi_config_path, kimi_config_paths
+from memor.agents.kimi import kimi_config_path, kimi_config_paths
 from memor.config import clear_proxy_upstream, set_proxy_agent, set_proxy_upstream
 
 KIMI_VSCODE_DOCS = (
