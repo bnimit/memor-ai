@@ -247,6 +247,8 @@ def ingest_unit(unit: IngestUnit, store: SqliteStore, embedder) -> int:
     if new_arts:
         vecs = embedder.embed([a.text for a in new_arts])
         store.add_artifacts(new_arts, vecs)
+    if existing and unit.agent in ("codex", "jcode"):
+        store.correct_late_dates([a for a in arts if a.id in existing])
 
     # A rewritten document must not leave its old paragraphs alive in recall.
     # Chunk ids are content-hashed, so an edited section produces a new id and
@@ -748,6 +750,26 @@ def run_backfill(
     )
     save_state(state)
     save_distilled_state(distilled)
+    return counts
+
+
+def rescan_sources(store: SqliteStore, embedder, **source_paths) -> dict[str, int]:
+    """Re-read every session on disk, including ones already ingested.
+
+    A session is normally re-read only when its file changes, so a parser fix
+    never reaches finished sessions. This is the way to apply one. Ids already
+    stored are skipped, so nothing is duplicated or re-embedded. The daemon's
+    own state is left alone, and it distills whatever gained chunks.
+    """
+    counts: dict[str, int] = {}
+    for unit in scan_all_sources(**source_paths):
+        try:
+            added = ingest_unit(unit, store, embedder)
+        except Exception as e:
+            print(f"  ERROR rescanning {unit.state_key}: {e}")
+            continue
+        if added:
+            counts[unit.agent] = counts.get(unit.agent, 0) + added
     return counts
 
 

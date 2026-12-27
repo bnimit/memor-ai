@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from collections.abc import Callable
@@ -262,6 +263,8 @@ def _uninstall_claude_proxy() -> None:
         config_path.parent.mkdir(parents=True, exist_ok=True)
         config_path.write_text(backup_path.read_text())
         backup_path.unlink()
+    _drop_mcp_entry(_claude_user_config_path())
+    _drop_mcp_entry(config_path)
     clear_proxy_upstream("claude")
     set_proxy_agent("claude", False)
 
@@ -463,9 +466,53 @@ def failover_proxy_agents(reason: str = "") -> list[str]:
     return lines
 
 
+def _claude_user_config_path() -> Path:
+    """Where Claude Code keeps user-scoped MCP servers. Not settings.json."""
+    return Path.home() / ".claude.json"
+
+
+def _write_json_atomic(path: Path, data: dict) -> None:
+    """Replace a JSON file whole, keeping its permissions.
+
+    ``~/.claude.json`` also holds Claude Code's own state, so a half-written
+    file would cost the user far more than an MCP entry.
+    """
+    target = path.resolve()
+    tmp = target.with_name(f"{target.name}.memor-{os.getpid()}.tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        if target.exists():
+            shutil.copymode(target, tmp)
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _drop_mcp_entry(path: Path) -> None:
+    """Remove memor's MCP entry from a JSON config, leaving the rest alone."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    if not isinstance(servers, dict) or "memor_retrieve" not in servers:
+        return
+    del servers["memor_retrieve"]
+    if not servers:
+        del data["mcpServers"]
+    _write_json_atomic(path, data)
+
+
 def register_mcp_claude() -> None:
-    """Register memor_retrieve MCP server in Claude settings.json."""
-    config_path = Path.home() / ".claude" / "settings.json"
+    """Register memor's MCP server for Claude Code, user-wide.
+
+    Claude Code reads user-scoped servers from ``~/.claude.json``. This used to
+    write ``~/.claude/settings.json``, whose ``mcpServers`` it ignores, so the
+    tool was never offered; that entry is removed here.
+    """
+    config_path = _claude_user_config_path()
 
     binary = shutil.which("memor-retrieve-mcp")
     if not binary:
@@ -473,25 +520,18 @@ def register_mcp_claude() -> None:
 
     memor_dir = _get_memor_dir()
     memor_dir.mkdir(parents=True, exist_ok=True)
-    backup_path = memor_dir / "mcp-backup-claude.json"
+    # An unparseable file raises here, before anything is written.
+    config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
 
-    if config_path.exists():
-        backup_path.write_text(config_path.read_text())
-        settings = json.loads(config_path.read_text())
-    else:
-        backup_path.write_text(json.dumps({}, indent=2))
-        settings = {}
-
-    if "mcpServers" not in settings:
-        settings["mcpServers"] = {}
-
-    settings["mcpServers"]["memor_retrieve"] = {
+    config.setdefault("mcpServers", {})["memor_retrieve"] = {
+        "type": "stdio",
         "command": binary,
         "args": [],
+        # Unstamped, the server files Claude's recalls under jcode.
+        "env": {"MEMOR_HOOK_AGENT": "claude"},
     }
-
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(json.dumps(settings, indent=2) + "\n")
+    _write_json_atomic(config_path, config)
+    _drop_mcp_entry(Path.home() / ".claude" / "settings.json")
 
 
 def register_mcp_codex() -> None:

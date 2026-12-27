@@ -239,8 +239,50 @@ def test_install_hook_codex(tmp_path):
     data = json.loads(hooks_path.read_text())
     assert "hooks" in data
     assert "UserPromptSubmit" in data["hooks"]
-    hook = data["hooks"]["UserPromptSubmit"][0]
-    assert "memor-hook" in hook["command"]
+    # Codex lists a hook only in this nested, typed shape.
+    assert data["hooks"]["UserPromptSubmit"] == [{"hooks": [
+        {"type": "command", "command": "/usr/bin/memor-hook", "timeout": 5}]}]
+
+
+def test_install_hook_codex_keeps_other_handlers_and_is_idempotent(tmp_path):
+    from memor.cli import _install_hook_logic_codex
+    hooks_path = tmp_path / "hooks.json"
+    other = {"type": "command", "command": "mine"}
+    hooks_path.write_text(json.dumps({"hooks": {
+        "Stop": [{"hooks": [other]}],
+        "UserPromptSubmit": [
+            {"command": "/old/memor-hook", "timeout": 5},
+            {"matcher": "x", "hooks": [
+                other, {"type": "command", "command": "/old/memor-hook"}]},
+        ]}}))
+    _install_hook_logic_codex(hooks_path, "/new/memor-hook")
+    _install_hook_logic_codex(hooks_path, "/new/memor-hook")
+    data = json.loads(hooks_path.read_text())
+    assert data["hooks"]["Stop"] == [{"hooks": [other]}]
+    assert data["hooks"]["UserPromptSubmit"] == [
+        {"matcher": "x", "hooks": [other]},
+        {"hooks": [{"type": "command", "command": "/new/memor-hook", "timeout": 5}]},
+    ]
+
+
+def test_legacy_codex_hook_is_reported_then_removed(tmp_path):
+    from memor.cli import (
+        _remove_legacy_codex_hook, check_registrations, codex_legacy_hooks_path,
+    )
+    legacy = codex_legacy_hooks_path(tmp_path)
+    legacy.parent.mkdir(parents=True)
+    ours = {"command": "/usr/bin/memor-hook", "timeout": 5}
+    legacy.write_text(json.dumps({"hooks": {"UserPromptSubmit": [ours, {"command": "mine"}]}}))
+    assert "Codex" in check_registrations(tmp_path)[0]
+
+    _remove_legacy_codex_hook(legacy)
+    assert json.loads(legacy.read_text()) == {
+        "hooks": {"UserPromptSubmit": [{"command": "mine"}]}}
+    assert check_registrations(tmp_path) == []
+
+    legacy.write_text(json.dumps({"hooks": {"UserPromptSubmit": [ours]}}))
+    _remove_legacy_codex_hook(legacy)
+    assert not legacy.exists()
 
 
 def test_install_hook_copilot(tmp_path):
@@ -264,7 +306,7 @@ def test_install_hook_codex_updates_existing(tmp_path):
     _install_hook_logic_codex(hooks_path, "/usr/bin/memor-hook")
     data = json.loads(hooks_path.read_text())
     entries = data["hooks"]["UserPromptSubmit"]
-    memor_entries = [e for e in entries if "memor-hook" in e.get("command", "")]
+    memor_entries = [e for e in entries if "memor-hook" in json.dumps(e)]
     assert len(memor_entries) == 1
     old_entries = [e for e in entries if "old-hook" in e.get("command", "")]
     assert len(old_entries) == 1

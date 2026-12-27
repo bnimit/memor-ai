@@ -846,25 +846,37 @@ def grade_recalls(
 def backfill(
     projects_dir: str = typer.Option(None, help="Override ~/.claude/projects/"),
     db: str = typer.Option(str(Path.home() / ".memor" / "memor.db")),
+    rescan: bool = typer.Option(
+        False, "--rescan",
+        help="Re-read finished sessions too, to pick up ingest fixes. Adds only what is missing."),
 ):
     """One-shot ingest of Claude, Codex, Cursor, Kimi, Goose and jcode sessions into the memory store."""
     from memor.daemon import (
-        CLAUDE_PROJECTS_DIR, DEFAULT_DB, _make_embedder, _make_llm, run_backfill,
+        CLAUDE_PROJECTS_DIR, DEFAULT_DB, _configured_document_dirs,
+        _make_embedder, _make_llm, default_local_source_paths, rescan_sources,
+        run_backfill,
     )
     from memor.store.sqlite_store import SqliteStore
 
     db_path = _db_path(db) if db else str(DEFAULT_DB)
     embedder = _make_embedder()
     store = SqliteStore(db_path, dim=embedder.dim)
-    llm = _make_llm()
     claude_dir = Path(projects_dir) if projects_dir else CLAUDE_PROJECTS_DIR
-    typer.echo("Backfilling local agent sessions (Claude + Codex + Cursor + Kimi + Goose)...")
-    counts = run_backfill(
-        store,
-        embedder,
-        projects_dir=claude_dir,
-        llm=llm,
-    )
+    if rescan:
+        typer.echo("Re-reading every local agent session...")
+        counts = rescan_sources(store, embedder, **{
+            **default_local_source_paths(),
+            "claude_projects_dir": claude_dir,
+            "document_dirs": _configured_document_dirs(),
+        })
+    else:
+        typer.echo("Backfilling local agent sessions (Claude + Codex + Cursor + Kimi + Goose)...")
+        counts = run_backfill(
+            store,
+            embedder,
+            projects_dir=claude_dir,
+            llm=_make_llm(),
+        )
     if counts:
         for agent, n in sorted(counts.items()):
             typer.echo(f"  {agent}: {n} chunks")
@@ -905,25 +917,83 @@ def _install_hook_logic(settings_path: Path, hook_command: str) -> None:
     settings_path.write_text(json.dumps(data, indent=2))
 
 
+def codex_legacy_hooks_path(home: Path | None = None) -> Path:
+    """Where memor used to write the Codex hook. Codex never read it."""
+    return (home or Path.home()) / ".codex" / "hooks" / "hooks.json"
+
+
+def _without_memor_hook(groups: list) -> list:
+    """Hook groups minus memor's handler, keeping everyone else's.
+
+    Handles both shapes: Codex's nested groups, and the flat entries memor
+    itself once wrote.
+    """
+    kept = []
+    for group in groups:
+        if not isinstance(group, dict):
+            kept.append(group)
+            continue
+        if "memor-hook" in str(group.get("command", "")):
+            continue
+        handlers = group.get("hooks")
+        if isinstance(handlers, list):
+            others = [h for h in handlers if not (
+                isinstance(h, dict) and "memor-hook" in str(h.get("command", "")))]
+            if len(others) != len(handlers):
+                if not others:
+                    continue
+                group = {**group, "hooks": others}
+        kept.append(group)
+    return kept
+
+
 def _install_hook_logic_codex(hooks_path: Path, hook_command: str) -> None:
+    """Register the recall hook in Codex's ``~/.codex/hooks.json``.
+
+    Codex takes matcher groups holding typed handlers, as Claude Code does,
+    and drops any other shape without a warning.
+    """
     if hooks_path.exists():
         data = json.loads(hooks_path.read_text())
     else:
         data = {}
     hooks = data.setdefault("hooks", {})
-    prompt_hooks = hooks.setdefault("UserPromptSubmit", [])
-    entry = {"command": hook_command, "timeout": 5}
-    existing_idx = None
-    for i, h in enumerate(prompt_hooks):
-        if "memor-hook" in h.get("command", ""):
-            existing_idx = i
-            break
-    if existing_idx is not None:
-        prompt_hooks[existing_idx] = entry
-    else:
-        prompt_hooks.append(entry)
+    hooks["UserPromptSubmit"] = _without_memor_hook(
+        hooks.get("UserPromptSubmit") or []) + [
+        {"hooks": [{"type": "command", "command": hook_command, "timeout": 5}]}]
     hooks_path.parent.mkdir(parents=True, exist_ok=True)
     hooks_path.write_text(json.dumps(data, indent=2))
+
+
+def _read_prompt_hooks(hooks_path: Path) -> tuple[dict, list]:
+    """The file's data and its UserPromptSubmit groups; empty if unusable."""
+    try:
+        data = json.loads(hooks_path.read_text())
+        groups = data["hooks"]["UserPromptSubmit"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, []
+    return (data, groups) if isinstance(groups, list) else ({}, [])
+
+
+def _has_memor_hook(hooks_path: Path) -> bool:
+    _, groups = _read_prompt_hooks(hooks_path)
+    return len(_without_memor_hook(groups)) != len(groups)
+
+
+def _remove_legacy_codex_hook(hooks_path: Path) -> None:
+    """Take memor's entry out of the old file; drop the file if it was all ours."""
+    data, groups = _read_prompt_hooks(hooks_path)
+    kept = _without_memor_hook(groups)
+    if len(kept) == len(groups):
+        return
+    if kept:
+        data["hooks"]["UserPromptSubmit"] = kept
+    else:
+        del data["hooks"]["UserPromptSubmit"]
+    if data == {"hooks": {}}:
+        hooks_path.unlink()
+    else:
+        hooks_path.write_text(json.dumps(data, indent=2))
 
 
 #: Marker identifying our PostToolUse handler inside a settings file.
@@ -1185,7 +1255,7 @@ def _install_hook_logic_jcode(config_path: Path, hook_command: str) -> None:
 
 AGENT_CHOICES = [
     ("claude", "~/.claude/settings.json", "Claude Code"),
-    ("codex", "~/.codex/hooks/hooks.json", "Codex CLI"),
+    ("codex", "~/.codex/hooks.json", "Codex CLI"),
     ("copilot", "~/.copilot/hooks/memor.json", "Copilot CLI"),
     ("kimi", "~/.kimi/config.toml", "Kimi CLI"),
     ("goose", "~/.agents/plugins/memor/", "Goose"),
@@ -1303,6 +1373,7 @@ def install_hook(agent: str | None = typer.Option(
         _install_hook_logic(config_path, hook_bin)
     elif agent == "codex":
         _install_hook_logic_codex(config_path, hook_bin)
+        _remove_legacy_codex_hook(codex_legacy_hooks_path())
     elif agent == "copilot":
         _install_hook_logic_copilot(config_path, hook_bin)
     elif agent == "kimi":
@@ -1323,6 +1394,10 @@ def install_hook(agent: str | None = typer.Option(
 
     typer.echo(f"\nHook installed for {agent_name}: {hook_bin}")
     typer.echo(f"Config updated: {config_path}")
+    if agent == "codex":
+        typer.echo()
+        typer.echo("Codex runs a hook only once you trust it: start codex, run /hooks,")
+        typer.echo("and approve memor-hook. Until then no memories are recalled.")
     if agent == "jcode":
         typer.echo()
         typer.echo("Note: jcode hooks are observers, so this ingests jcode's work")
@@ -2167,6 +2242,31 @@ def check_posttool_wiring(settings_path: Path) -> list[str]:
     return problems
 
 
+def check_registrations(home: Path | None = None) -> list[str]:
+    """Registrations written where the agent never looks, as user-facing lines.
+
+    Earlier versions put the Codex hook and Claude's MCP server in files those
+    agents do not read. Both looked installed and neither ever ran.
+    """
+    home = home or Path.home()
+    problems: list[str] = []
+    if _has_memor_hook(codex_legacy_hooks_path(home)):
+        problems.append(
+            "the Codex hook is in ~/.codex/hooks/hooks.json, which Codex does "
+            "not read, so it never runs. Fix: memor install-hook --agent codex")
+    try:
+        settings = json.loads((home / ".claude" / "settings.json").read_text())
+        misplaced = "memor_retrieve" in (settings.get("mcpServers") or {})
+    except (OSError, ValueError, AttributeError, TypeError):
+        misplaced = False
+    if misplaced:
+        problems.append(
+            "memor's MCP server is in ~/.claude/settings.json, which Claude "
+            "Code does not read MCP servers from. "
+            "Fix: memor install-proxy --agent claude")
+    return problems
+
+
 @app.command("doctor")
 def doctor(
     db: str = typer.Option(str(Path.home() / ".memor" / "memor.db")),
@@ -2188,6 +2288,7 @@ def doctor(
     # Reported before the read table, and regardless of what it says: a broken
     # write path is invisible in read statistics, which is how it survived.
     wiring = check_posttool_wiring(Path.home() / ".claude" / "settings.json")
+    wiring += check_registrations()
     for problem in wiring:
         typer.echo(f"!! {problem}")
     if wiring:

@@ -9,6 +9,23 @@ from memor.redact import redact_text
 def _epoch(ts: str) -> float:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
 
+def record_epoch(rec: dict) -> float:
+    """When a transcript record was written, or 0.0 if it does not say.
+
+    Shared by the parsers whose records may lack a timestamp; each falls back
+    to the file's mtime, which is right only for the newest record.
+    """
+    ts = rec.get("timestamp")
+    if isinstance(ts, (int, float)):
+        return float(ts)
+    if isinstance(ts, str):
+        try:
+            return _epoch(ts)
+        except ValueError:
+            return 0.0
+    return 0.0
+
+
 def _text_of(message: dict) -> str:
     c = message.get("content", "")
     if isinstance(c, str):
@@ -18,6 +35,50 @@ def _text_of(message: dict) -> str:
         if isinstance(block, dict) and block.get("type") == "text":
             parts.append(block.get("text", ""))
     return "\n".join(parts)
+
+def _answered_questions(rec: dict, asked: set[str]) -> str:
+    """The user's answers to a question box, as prose.
+
+    Claude Code returns them as the ``tool_result`` of an ``AskUserQuestion``
+    call, so a reader that skips tool output loses the most explicit decisions
+    a user makes. The structured answers sit beside the message; a dismissed
+    box has none and yields nothing.
+    """
+    content = rec.get("message", {}).get("content")
+    if not isinstance(content, list) or not any(
+            isinstance(b, dict) and b.get("type") == "tool_result"
+            and b.get("tool_use_id") in asked for b in content):
+        return ""
+    result = rec.get("toolUseResult")
+    answers = result.get("answers") if isinstance(result, dict) else None
+    if not isinstance(answers, dict):
+        return ""
+    lines = []
+    for question, answer in answers.items():
+        if isinstance(answer, list):
+            answer = ", ".join(str(a) for a in answer)
+        if answer:
+            lines.append(f"Question: {question}\nUser's answer: {answer}")
+    return "\n".join(lines)
+
+
+def _queued_prompt(rec: dict) -> str:
+    """A prompt the user typed while the agent was working.
+
+    Recorded as an attachment rather than a user turn. Task notifications and
+    messages from other agents use the same record type, so only those with a
+    human origin (or none, in older versions) count.
+    """
+    att = rec.get("attachment")
+    if (not isinstance(att, dict) or att.get("type") != "queued_command"
+            or att.get("commandMode") != "prompt"):
+        return ""
+    origin = att.get("origin")
+    if origin is not None and not (
+            isinstance(origin, dict) and origin.get("kind") == "human"):
+        return ""
+    return _text_of({"content": att.get("prompt") or ""})
+
 
 _FILLER_STARTS = re.compile(
     r"^(Let me |Now let me |Now I|I'll |I will |Good[,.]|Great[,.]|Perfect[!,.]|Done[!,.]"
@@ -122,15 +183,42 @@ def parse_transcript(path: Path, project: str, *, filter_noise: bool = True) -> 
     session_id = path.stem
     arts: list[Artifact] = []
     seen_hashes: set[str] = set()
-    for i, line in enumerate(path.read_text().splitlines()):
+    asked: set[str] = set()
+    created_at = path.stat().st_mtime
+    # Split on "\n" only: splitlines() also breaks on U+2028 and friends, which
+    # are legal unescaped inside a JSON string and would tear the record.
+    for i, line in enumerate(path.read_text(errors="replace").split("\n")):
         line = line.strip()
         if not line:
             continue
-        rec = json.loads(line)
-        if rec.get("type") not in ("user", "assistant"):
+        # A crash or a live write can leave a torn line. It costs that line,
+        # not the session; ids are line numbers, so one completed later is
+        # picked up on the next pass.
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
             continue
-        msg = rec.get("message", {})
-        text = _text_of(msg).strip()
+        if not isinstance(rec, dict):
+            continue
+        if rec.get("type") == "attachment":
+            role = "user"
+            text = _queued_prompt(rec).strip()
+        elif rec.get("type") in ("user", "assistant"):
+            msg = rec.get("message")
+            if not isinstance(msg, dict):
+                continue
+            role = msg.get("role", "")
+            content = msg.get("content")
+            if isinstance(content, list):
+                asked.update(
+                    b["id"] for b in content
+                    if isinstance(b, dict) and b.get("type") == "tool_use"
+                    and b.get("name") == "AskUserQuestion" and b.get("id"))
+            text = "\n".join(
+                t for t in (_text_of(msg), _answered_questions(rec, asked)) if t
+            ).strip()
+        else:
+            continue
         if not text:
             continue
         text = _strip_system_reminders(text).strip()
@@ -145,13 +233,13 @@ def parse_transcript(path: Path, project: str, *, filter_noise: bool = True) -> 
             continue
         seen_hashes.add(text_hash)
         token_count = max(1, count_tokens(text))
-        role = msg.get("role", "")
         if filter_noise and _signal_score(text, role, token_count) == 0:
             continue
+        created_at = record_epoch(rec) or created_at
         arts.append(Artifact(
             id=f"{session_id}:{i}", kind="session_chunk", project=project,
             source="claude_code", text=text, token_count=token_count,
-            created_at=_epoch(rec["timestamp"]),
+            created_at=created_at,
             meta={"session_id": session_id, "role": role, "ord": i}))
     return arts
 

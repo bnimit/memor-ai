@@ -464,15 +464,77 @@ def test_a_path_that_never_ran_is_still_not_reported_as_stale(tmp_path):
     assert paths["hook"]["idle_days"] is None
 
 
-def test_a_long_running_path_that_records_nothing_still_warns(tmp_path):
-    """Measuring from restart must not create a blind spot.
+def test_only_a_proxy_that_should_be_up_and_is_not_needs_attention(tmp_path):
+    """Idle age alone kept a banner up for a healthy proxy with nothing to do."""
+    from memor.config import set_proxy_agent
+    from memor.dashboard.server import create_app
 
-    Taking max(last_row, restart) fixes the false alarm after a reinstall, but
-    it would be worse than useless if a restart silenced the warning forever: a
-    proxy that has been up for weeks recording nothing is exactly the failure
-    this banner exists to surface. The restart resets the clock; it does not
-    stop it.
-    """
+    db_path = str(tmp_path / "p.db")
+    s = SqliteStore(db_path, dim=16)
+    now = time.time()
+    s.record_proxy_savings({
+        "timestamp": now - 20 * 86400, "agent": "claude", "provider": "anthropic",
+        "session_id": "old", "tokens_before": 1000, "tokens_after": 100,
+        "content_types": {"log": 1}, "passthrough": 0,
+    })
+    app = _isolated(create_app(db_path))
+
+    def flagged():
+        return TestClient(app).get("/api/health").json()[
+            "compression_paths"]["proxy"]["needs_attention"]
+    assert flagged() is False, "down, but nothing is routed to it"
+    set_proxy_agent("claude", True)
+    assert flagged() is True
+    app.state.proxy_started_at = lambda: now - 10.9 * 86400
+    assert flagged() is False, "up and quiet"
+
+
+def test_the_hook_needs_attention_only_when_claude_worked_without_it(tmp_path):
+    from memor.dashboard.server import create_app
+    from memor.types import Artifact
+
+    db_path = str(tmp_path / "h.db")
+    s = SqliteStore(db_path, dim=16)
+    now = time.time()
+    app = _isolated(create_app(db_path))
+    app.state.hook_installed_at = lambda: now - 15 * 86400
+
+    def flagged():
+        return TestClient(app).get("/api/health").json()[
+            "compression_paths"]["hook"]["needs_attention"]
+    assert flagged() is False, "nobody used Claude either"
+    s.add_artifacts([Artifact(
+        id="c", kind="session_chunk", project="p", source="claude_code", text="t",
+        token_count=1, created_at=now, meta={})], [[0.1] * 16])
+    assert flagged() is True
+    app.state.hook_installed_at = lambda: None
+    assert flagged() is False, "not installed is a choice"
+
+
+def test_an_idle_recall_hook_is_installed_not_off(tmp_path, monkeypatch):
+    """Its sidecar exits when idle, so a missing socket is the normal state."""
+    from pathlib import Path
+
+    from memor.dashboard.server import create_app
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    client = TestClient(create_app(str(tmp_path / "x.db")))
+
+    def status():
+        d = client.get("/api/proxy-status").json()
+        return d["hook"], d["hook_installed"]
+    assert status() == (False, False)
+    (tmp_path / ".claude").mkdir()
+    settings = tmp_path / ".claude" / "settings.json"
+    settings.write_text('{"hooks": {"PostToolUse": "memor-posttool-compress"}}')
+    assert status() == (False, False)
+    settings.write_text('{"hooks": {"UserPromptSubmit": "/bin/memor-hook"}}')
+    assert status() == (False, True)
+
+
+def test_a_long_running_path_that_records_nothing_still_reports_its_age(tmp_path):
+    """A restart resets the idle clock; it does not stop it."""
     db_path = str(tmp_path / "long.db")
     s = SqliteStore(db_path, dim=16)
     now = time.time()
@@ -485,7 +547,7 @@ def test_a_long_running_path_that_records_nothing_still_warns(tmp_path):
 
     app = _isolated(create_app(db_path))
 
-    # Up for ten days, still no rows: that is a real fault and must be said.
+    # Up for ten days, still no rows.
     app.state.proxy_started_at = lambda: now - 10 * 86400
     assert TestClient(app).get("/api/health").json()[
         "compression_paths"]["proxy"]["idle_days"] == 10.0

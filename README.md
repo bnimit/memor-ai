@@ -566,7 +566,7 @@ running a fork means giving up upstream upgrades.
 | Agent | Hook protocol | Config location | Install |
 |---|---|---|---|
 | **Claude Code** | `UserPromptSubmit` + `additionalContext` | `~/.claude/settings.json` | `memor install-hook --agent claude` |
-| **Codex CLI** | `UserPromptSubmit` + `additionalContext` | `~/.codex/hooks/hooks.json` | `memor install-hook --agent codex` |
+| **Codex CLI** | `UserPromptSubmit` + `additionalContext` | `~/.codex/hooks.json`, then approve it with `/hooks` in Codex | `memor install-hook --agent codex` |
 | **Copilot CLI** | `userPromptSubmitted` + `additionalContext` | `~/.copilot/hooks/memor.json` | `memor install-hook --agent copilot` |
 | **Cursor** | `beforeSubmitPrompt` + `additionalContext` | `~/.claude/settings.json` (loaded as Claude user hooks) | automatic, covered by the Claude install |
 | **Kimi CLI** | `UserPromptSubmit` + plain-text context | `~/.kimi/config.toml` | `memor install-hook --agent kimi` |
@@ -743,6 +743,8 @@ memor compress-older                 Show or set whether payloads the agent has
 memor cost-compare                   Did a change actually lower the bill?
 memor daemon                         Auto-ingest + distill (Claude, Codex, Cursor, Kimi, Goose, jcode)
 memor backfill                       One-shot ingest of past local agent sessions
+  --rescan                           Re-read finished sessions too, to pick up
+                                     ingest fixes; adds only what is missing
 memor doctor                         Is each wired agent still reading memory?
                                      Names any that silently stopped, and hides
                                      hit rates that predate a behaviour change

@@ -4,6 +4,48 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Integrations that looked installed and never ran, and memories cut short
+
+**Fixed**
+
+- **The Codex hook never loaded.** It was written to
+  `~/.codex/hooks/hooks.json` in a flat shape; Codex reads
+  `~/.codex/hooks.json` and only nested handler groups, and ignores anything
+  else without a warning. Re-run `memor install-hook --agent codex`, then
+  approve the hook with `/hooks` in Codex. The old entry is removed.
+- **Claude Code never saw memor's MCP server.** It was registered in
+  `~/.claude/settings.json`, which Claude Code does not read MCP servers from.
+  It now goes in `~/.claude.json`, labelled as Claude's. Re-run
+  `memor install-proxy --agent claude`.
+- **`memor doctor` reports both** of the misplaced registrations above.
+- **A recalled memory lost its conclusion.** Hits were cut to their first 600
+  characters. The same budget now goes to the opening plus the stretch that
+  best matches the question, when that is further in.
+- **A project with one relevant memory recalled nothing.** A lone candidate
+  was normalized to the worst score in its pool, just under the threshold.
+- **Decisions made in Claude Code's question boxes, and prompts typed while it
+  was working, were never stored.** Both are now.
+- **One torn line lost a whole Claude session.** It now costs that line.
+- **Codex and jcode messages were dated by their file**, so old work ranked as
+  new. Each message now keeps its own date where the source records one.
+
+- **The dashboard warned about a proxy that was merely quiet.** The banner
+  appeared after two idle days, titled "Getting Started", and could not be
+  closed. It now appears only when something is broken (agents are routed to a
+  proxy that is not answering, or Claude is working and the compression hook
+  records nothing), says what to run, and can be dismissed until the problem
+  changes. Extractive distillation, the default, no longer counts as
+  unfinished setup.
+- **The dashboard's Hook light read "Off" whenever the hook was idle.** Its
+  helper exits after ten quiet minutes and restarts on demand; an installed
+  hook now reads "Ready".
+
+**Added**
+
+- `memor backfill --rescan` re-reads finished sessions, which is how the ingest
+  fixes above reach history already in the store. It adds what is missing and
+  corrects dates, and never duplicates.
+
 ## [0.17.0] - 2026-12-15
 
 ### Retrieval answers within scope, and distillation follows corrections

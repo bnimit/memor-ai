@@ -24,7 +24,11 @@ import hashlib
 import json
 from pathlib import Path
 
-from memor.ingest.claude_code import _signal_score, _strip_system_reminders
+from memor.ingest.claude_code import (
+    _signal_score,
+    _strip_system_reminders,
+    record_epoch,
+)
 from memor.redact import redact_text
 from memor.tokencount import count_tokens
 from memor.types import Artifact
@@ -202,7 +206,7 @@ def parse_session(
             source="jcode",
             text=text,
             token_count=token_count,
-            created_at=created_at,
+            created_at=record_epoch(msg) or created_at,
             meta={
                 "session_id": sid,
                 "role": role,

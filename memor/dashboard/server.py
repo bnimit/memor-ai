@@ -14,6 +14,12 @@ STATIC_DIR = Path(__file__).parent / "static"
 EPISODE_TTL = 300.0
 
 
+#: How long a compression path may record nothing before it can be called
+#: stopped. Two days is past a weekend of light use and well inside the
+#: fortnight one machine spent with its services down and nothing saying so.
+PATH_IDLE_WARN_DAYS = 2
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
     if db_path is None:
         db_path = str(Path.home() / ".memor" / "memor.db")
@@ -580,6 +586,21 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except Exception:
             return None
 
+    def _recall_hook_installed() -> bool:
+        """Whether any agent's config registers memor's recall hook."""
+        from memor.cli import AGENT_CHOICES, kimi_config_path
+
+        paths = [Path(p).expanduser() for _, p, _ in AGENT_CHOICES]
+        paths += [kimi_config_path(),
+                  Path.home() / ".agents/plugins/memor/hooks/hooks.json"]
+        for path in paths:
+            try:
+                if path.is_file() and "memor-hook" in path.read_text():
+                    return True
+            except (OSError, UnicodeDecodeError):
+                continue
+        return False
+
     def _proxy_started_at() -> float | None:
         """When the running proxy came up, or None if it is not answering.
 
@@ -650,7 +671,29 @@ def create_app(db_path: str | None = None) -> FastAPI:
             paths[name] = {
                 "last_timestamp": last,
                 "idle_days": round((now - since) / 86400, 1) if since else None,
+                "needs_attention": False,
             }
+
+        # Quiet is not broken. Idle age alone kept a warning on the page for
+        # anyone whose proxy was up with nothing to compress, so a path is
+        # flagged only on evidence that it should have recorded something:
+        # the proxy, when agents are routed to it and it does not answer; the
+        # hook, when it is installed and Claude has worked on without it.
+        from memor.config import load_config
+
+        proxy_wanted = any((load_config().get("proxy_agents") or {}).values())
+        proxy_idle = paths["proxy"]["idle_days"]
+        paths["proxy"]["needs_attention"] = bool(
+            proxy_wanted and started is None
+            and proxy_idle is not None and proxy_idle >= PATH_IDLE_WARN_DAYS)
+        claude_active = store.db.execute(
+            "SELECT MAX(created_at) AS t FROM artifacts "
+            "WHERE source='claude_code' AND kind='session_chunk'"
+        ).fetchone()["t"] or 0.0
+        hook_since = max(paths["hook"]["last_timestamp"] or 0.0, hook_installed or 0.0)
+        paths["hook"]["needs_attention"] = bool(
+            hook_installed
+            and claude_active - hook_since >= PATH_IDLE_WARN_DAYS * 86400)
 
         return {
             "onboarding_status": store.get_onboarding_status(),
@@ -787,6 +830,10 @@ def create_app(db_path: str | None = None) -> FastAPI:
         # Check hook: ~/.memor/hook.sock exists
         hook_path = Path.home() / ".memor" / "hook.sock"
         hook_healthy = hook_path.exists()
+        # The sidecar behind that socket exits after ten idle minutes and the
+        # next prompt starts it again, so no socket usually means "not in use
+        # right now". Only an uninstalled hook is off.
+        hook_installed = hook_healthy or _recall_hook_installed()
         
         # Check daemon: use service status (launchctl/systemd) or log mtime fallback
         daemon_healthy = False
@@ -818,6 +865,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         result = {
             "proxy": proxy_healthy,
             "hook": hook_healthy,
+            "hook_installed": hook_installed,
             "daemon": daemon_healthy,
             "proxy_agents": cfg.get("proxy_agents", {}),
         }

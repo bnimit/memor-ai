@@ -152,3 +152,49 @@ def test_recall_exclude_ids(tmp_path):
                              exclude_ids={"a1"}, min_similarity=-2.0)
     assert result_all.hits_count > result_excluded.hits_count
     assert "a1" not in (result_excluded.hit_ids or [])
+
+
+def test_a_lone_relevant_memory_is_recalled(tmp_path):
+    """Min-max over a pool of one gave it the worst score, under the threshold."""
+    e = FakeEmbedder(dim=16)
+    s = SqliteStore(str(tmp_path / "m.db"), dim=16)
+    a = Artifact(id="a", kind="session_chunk", project="p", source="claude_code",
+                 text="password hashing uses argon2", token_count=5, created_at=100.0, meta={})
+    s.add_artifacts([a], e.embed([a.text]))
+    r = recall("password hashing uses argon2", "p", str(tmp_path / "m.db"), embedder=e)
+    assert r.hit_ids == ["a"]
+
+
+_FILLER = "Background detail about the ledger service and its tables. "
+
+
+def test_excerpt_reaches_an_answer_at_the_end():
+    from memor.recall import excerpt
+    text = ("We decided on the ledger design. " + _FILLER * 40
+            + "The root cause of the outage was the retry_guard flag being off.")
+    out = excerpt(text, "what was the root cause of the ledger outage")
+    assert out.startswith("We decided on the ledger design.")
+    assert "retry_guard flag being off." in out
+    assert len(out) <= 610
+
+
+def test_excerpt_keeps_the_opening_unless_something_beats_it():
+    from memor.recall import excerpt
+    text = "The outage came from retry_guard. " + _FILLER * 40
+    opening = text[:600] + "..."
+    assert excerpt(text, "retry_guard outage") == opening
+    assert excerpt(text, "ledger tables") == opening
+    assert excerpt(text, "") == opening
+    assert excerpt("short", "anything") == "short"
+
+
+def test_injected_tokens_count_the_excerpt_actually_sent(tmp_path):
+    from memor.recall import render_context
+    from memor.tokencount import count_tokens
+    from memor.types import Hit
+    text = _FILLER * 40 + "The root cause was the retry_guard flag."
+    a = Artifact(id="a", kind="session_chunk", project="p", source="x", text=text,
+                 token_count=9999, created_at=1.0, meta={})
+    out, tokens, _, _ = render_context([Hit(a, 1.0, {})], "p", "ok", query="root cause")
+    sent = out.split("[session_chunk] ")[1].split("\nSource:")[0]
+    assert "retry_guard" in sent and tokens == count_tokens(sent)
