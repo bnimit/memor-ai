@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-27
+
 ### The dashboard, redesigned
 
 It used to open on a token count. It now opens on the reason to install memor:
