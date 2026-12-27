@@ -15,7 +15,9 @@ No API key, no cloud, no plugin for the agent to install.
 pip install memor-cli && memor install-hook
 ```
 
-<img src="docs/images/dashboard-overview.png" alt="memor dashboard showing cross-tool memory, token savings and per-agent recall activity" width="900">
+<img src="docs/images/dashboard-overview.png" alt="memor dashboard: how many times this week an agent already knew something, and the memories it used, each with the session it came from" width="900">
+
+<sub>The dashboard, with example data.</sub>
 
 </div>
 
