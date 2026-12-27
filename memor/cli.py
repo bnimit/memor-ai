@@ -1335,7 +1335,7 @@ def install_mcp(agent: str = typer.Option(
     else:
         typer.echo(f"Already registered in {mcp_path}")
     typer.echo()
-    typer.echo("Restart jcode, then the model can call `memor_recall`.")
+    typer.echo("Restart jcode, then the model can call `memor_recall` and `memor_get`.")
 
 
 @app.command("install-hook")

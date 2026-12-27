@@ -7,6 +7,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from memor.lookup import ref_for
 from memor.retrieve.similarity import DEFAULT_MIN_COSINE
 from memor.types import Scope
 
@@ -219,7 +220,7 @@ def render_context(hits: list, project: str, status: str,
             source_parts.append(_format_timestamp(a.created_at))
             source = ", ".join(source_parts)
             lines.append(f"### {i}. [{kind_tag}] {text}")
-            lines.append(f"Source: {source} | score: {h.score:.3f}")
+            lines.append(f"Source: {source} | score: {h.score:.3f} | ref: {ref_for(a.id)}")
             lines.append("")
     lines.append("---")
     lines.append(msg)

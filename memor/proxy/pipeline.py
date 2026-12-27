@@ -103,6 +103,10 @@ class PipelineResult:
     #: when the experiment is off, which is the default.
     holdout_payloads: int = 0
 
+#: Matched as suffixes: agents prefix MCP tools with their server's name.
+MEMOR_TOOLS = ("memor_retrieve", "memor_get", "memor_recall")
+
+
 def run_pipeline(
     provider: str,
     body: dict,
@@ -179,6 +183,11 @@ def run_pipeline(
         # Our own earlier output. Leave it alone and keep it out of the
         # denominator, or the rate drops the better the compressor does.
         if already_compressed(payload.text):
+            continue
+
+        # A result of memor's own tools was asked for in full. Shortening it
+        # again would answer "give me the original" with the same marker.
+        if (payload.tool_name or "").endswith(MEMOR_TOOLS):
             continue
 
         # Holdout: leave this payload alone so it can serve as a control.

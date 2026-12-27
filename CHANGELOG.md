@@ -28,7 +28,9 @@ All notable changes to this project will be documented in this file.
 - **One torn line lost a whole Claude session.** It now costs that line.
 - **Codex and jcode messages were dated by their file**, so old work ranked as
   new. Each message now keeps its own date where the source records one.
-
+- **The proxy shortened the originals it was asked for.** A long
+  `memor_retrieve` result was compressed again into the same marker, so the
+  agent never got the text. Results of memor's own tools now pass untouched.
 - **The dashboard warned about a proxy that was merely quiet.** The banner
   appeared after two idle days, titled "Getting Started", and could not be
   closed. It now appears only when something is broken (agents are routed to a
@@ -42,6 +44,9 @@ All notable changes to this project will be documented in this file.
 
 **Added**
 
+- **`memor_get`, an MCP tool that opens one recalled memory in full**, with the
+  messages around it, or the messages a distilled memory was made from. Every
+  recalled memory now prints the `ref` it takes.
 - `memor backfill --rescan` re-reads finished sessions, which is how the ingest
   fixes above reach history already in the store. It adds what is missing and
   corrects dates, and never duplicates.

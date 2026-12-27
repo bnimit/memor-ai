@@ -1,6 +1,6 @@
 """MCP server exposing memor's memory to agents that cannot use a recall hook.
 
-Two tools:
+Three tools, all read-only:
 
 * ``memor_retrieve`` -- fetch a CCR blob by id, for the compression path.
 * ``memor_recall`` -- search memory. This is the only way into agents whose
@@ -8,11 +8,13 @@ Two tools:
   detached, fire-and-forget, stdout discarded, so they can drive ingest but can
   never hand memories back to the prompt. A tool the model calls itself is the
   channel that remains.
+* ``memor_get`` -- open one recalled memory in full, by the ref recall printed.
 """
 import json
 import os
 import sys
 from pathlib import Path
+from memor.lookup import DEFAULT_AROUND, MAX_AROUND, open_ref
 from memor.store.sqlite_store import SqliteStore, read_dim
 
 
@@ -184,6 +186,41 @@ def handle_tools_list() -> dict:
                 },
             },
             {
+                "name": "memor_get",
+                "description": (
+                    "Open one recalled memory in full, with the conversation it "
+                    "came from. Recalled memories are excerpts that end in "
+                    "`ref: ...`; pass that ref when an excerpt is cut short, or "
+                    "when you need the reasoning behind it before relying on it. "
+                    "Each neighbouring message has its own ref to follow."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "ref": {
+                            "type": "string",
+                            "description": "The ref printed with a recalled memory",
+                        },
+                        "around": {
+                            "type": "integer",
+                            "description": (
+                                "Messages of context to show before and after it "
+                                f"(default {DEFAULT_AROUND}, 0 for none, at most "
+                                f"{MAX_AROUND})"
+                            ),
+                        },
+                        "offset": {
+                            "type": "integer",
+                            "description": (
+                                "Where to continue a long text, as given at the "
+                                "end of the previous page"
+                            ),
+                        },
+                    },
+                    "required": ["ref"],
+                },
+            },
+            {
                 "name": "memor_retrieve",
                 "description": "Retrieve the full original content for a CCR blob by ID",
                 "inputSchema": {
@@ -199,6 +236,13 @@ def handle_tools_list() -> dict:
             }
         ]
     }
+
+
+def _int(value, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
 
 
 def handle_tools_call(name: str, arguments: dict, store: SqliteStore) -> dict:
@@ -219,6 +263,21 @@ def handle_tools_call(name: str, arguments: dict, store: SqliteStore) -> dict:
             # MCP for recall at all.
             agent=os.environ.get("MEMOR_HOOK_AGENT", "jcode"),
         )
+        return {"content": [{"type": "text", "text": text}]}
+
+    if name == "memor_get":
+        ref = str((arguments or {}).get("ref") or "")
+        if not ref.strip():
+            return {
+                "content": [{"type": "text", "text": "Missing required parameter: ref"}],
+                "isError": True,
+            }
+        try:
+            text = open_ref(store, ref,
+                            around=_int(arguments.get("around"), DEFAULT_AROUND),
+                            offset=_int(arguments.get("offset"), 0))
+        except Exception as exc:  # never fail the agent's tool call
+            text = f"memor: could not open {ref} ({type(exc).__name__})."
         return {"content": [{"type": "text", "text": text}]}
 
     if name != "memor_retrieve":

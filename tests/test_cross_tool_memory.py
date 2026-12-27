@@ -266,7 +266,7 @@ def test_mcp_exposes_recall_but_not_write():
     from memor.proxy.mcp_retrieve import handle_tools_list
 
     names = {tool["name"] for tool in handle_tools_list()["tools"]}
-    assert names == {"memor_recall", "memor_retrieve"}, (
+    assert names == {"memor_recall", "memor_get", "memor_retrieve"}, (
         f"MCP surface changed: {names}. If a write tool was added, memor now "
         "shares the opt-in capture model it is differentiated against."
     )

@@ -561,6 +561,18 @@ not importable it execs the real shell unchanged.
 hook to jcode, for anyone willing to build from source. The shim exists because
 running a fork means giving up upstream upgrades.
 
+### Opening a recalled memory
+
+A recalled memory is an excerpt, and a distilled one gives the conclusion
+without the reasoning. Each ends in a `ref`, for example
+`ref: 9f2c41ab:57`. Agents with memor's MCP server can pass it to `memor_get`,
+which returns the full text, whether it has since been replaced or disputed,
+and the messages around it in the original session. Only what memor stored can
+be shown: messages, not tool output.
+
+The MCP server is registered by `memor install-proxy --agent claude`,
+`memor install-proxy --agent codex` and `memor install-mcp --agent jcode`.
+
 ### Hook install details
 
 | Agent | Hook protocol | Config location | Install |
@@ -581,7 +593,7 @@ A single `memor-hook` binary auto-detects which agent is calling it, so no separ
 >
 > ```bash
 > memor install-hook --agent jcode   # writes: jcode work becomes memory
-> memor install-mcp  --agent jcode   # reads: memor_recall tool
+> memor install-mcp  --agent jcode   # reads: memor_recall and memor_get tools
 > ```
 >
 > Restart jcode afterwards so it loads the MCP server. Pass `project=` explicitly when calling `memor_recall`: the MCP server's working directory is whatever launched the agent, so the default is often not the project you are in. A miss names the projects that do have memories.
@@ -823,7 +835,7 @@ memor/
 │   ├── shim.py                   Fail-open wrapper around the pipeline
 │   ├── memory.py                 Recall injection on the proxy path
 │   ├── install.py                Wire agent config + backups
-│   └── mcp_retrieve.py           memor_recall + memor_retrieve (read-only)
+│   └── mcp_retrieve.py           memor_recall, memor_get, memor_retrieve (read-only)
 │
 ├── compress/                   Structure-preserving crushers
 │   ├── detect.py                 Content-type classifier + source guard
