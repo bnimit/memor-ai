@@ -42,33 +42,44 @@ pytestmark = pytest.mark.skipif(
 _HARNESS = """
 import fs from "node:fs";
 const html = fs.readFileSync(process.argv[2], "utf8");
-const warn = html.match(/var PATH_IDLE_WARN_DAYS = \\d+;/)[0];
 const consts = html.match(/var READER_STALE = '[a-z]+';\\n  var READER_QUIET = '[a-z]+';\\n  var READER_UNATTRIBUTED = '[a-z]+';/)[0];
-const idleFn = html.match(/function idlePathWarning\\(h\\) \\{[\\s\\S]*?\\n  \\}/)[0];
+const idleFn = html.match(/function stoppedPaths\\(h\\) \\{[\\s\\S]*?\\n  \\}/)[0];
+const dismissFn = html.match(/function bannerFor\\(h\\) \\{[\\s\\S]*?(?=\\n  function renderHealth)/)[0];
 const readerFn = html.match(/function staleReaderWarning\\(h\\) \\{[\\s\\S]*?\\n  \\}/)[0];
 const chipFn = html.match(/function renderAgentsChip\\(\\) \\{[\\s\\S]*?\\n  \\}/)[0];
 const healthFn = html.match(/function renderHealth\\(h\\) \\{[\\s\\S]*?\\n  \\}\\n/)[0];
 const els = {banner:{style:{display:"none"}}, "banner-msg":{innerHTML:""},
+             "banner-title":{textContent:""}, "banner-dismiss":{},
              "status-agents":{textContent:""}};
 const document = {getElementById: id => els[id] || null};
+const store = {};
 const esc = s => String(s);
 const agentLabel = a => a.charAt(0).toUpperCase() + a.slice(1);
 const renderHealth = new Function(
-  "document","esc","agentLabel",
+  "document","esc","agentLabel","localStorage",
   "var agentConfig = null; var agentReaders = null;\\n" +
-  warn+"\\n"+consts+"\\n"+idleFn+"\\n"+readerFn+"\\n"+chipFn+"\\n"+healthFn+
+  consts+"\\n"+idleFn+"\\n"+dismissFn+"\\n"+readerFn+"\\n"+chipFn+"\\n"+healthFn+
   "\\nreturn renderHealth;"
-)(document, esc, agentLabel);
-renderHealth(JSON.parse(process.argv[3]));
+)(document, esc, agentLabel, {
+  getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; },
+  removeItem: k => { delete store[k]; }});
+// One health payload, or a list of them with "dismiss" meaning a click on the x.
+const seen = [];
+for (const step of [JSON.parse(process.argv[3])].flat()) {
+  if (step === "dismiss") els["banner-dismiss"].onclick();
+  else renderHealth(step);
+  seen.push(els.banner.style.display);
+}
 console.log(JSON.stringify({
   display: els.banner.style.display,
+  seen, title: els["banner-title"].textContent,
   msg: els["banner-msg"].innerHTML,
   agents: els["status-agents"].textContent,
 }));
 """
 
 
-def render(health: dict, tmp_path) -> dict:
+def render(health: dict | list, tmp_path) -> dict:
     script = tmp_path / "h.mjs"
     script.write_text(_HARNESS)
     out = subprocess.run(
@@ -79,12 +90,14 @@ def render(health: dict, tmp_path) -> dict:
     return json.loads(out.stdout)
 
 
-def _health(hook_days, proxy_days, status="full") -> dict:
+def _health(hook_days, proxy_days, status="full", stopped=("hook", "proxy")) -> dict:
+    """A payload where an idle path in ``stopped`` is one the server flagged."""
     return {
         "onboarding_status": status,
         "compression_paths": {
-            "hook": {"idle_days": hook_days},
-            "proxy": {"idle_days": proxy_days},
+            name: {"idle_days": days,
+                   "needs_attention": name in stopped and (days or 0) >= 2}
+            for name, days in (("hook", hook_days), ("proxy", proxy_days))
         },
     }
 
@@ -93,8 +106,9 @@ def test_the_fortnight_of_silence_is_named(tmp_path):
     """The exact state this machine was in, and said nothing about."""
     out = render(_health(15.1, 15.1), tmp_path)
     assert out["display"] == "flex"
-    assert "hook (15.1d)" in out["msg"]
-    assert "proxy (15.1d)" in out["msg"]
+    assert out["title"] == "Needs attention"
+    assert "hook has recorded nothing for 15.1d" in out["msg"]
+    assert "proxy is not running" in out["msg"]
 
 
 def test_the_warning_clears_once_traffic_resumes(tmp_path):
@@ -111,7 +125,7 @@ def test_the_warning_clears_once_traffic_resumes(tmp_path):
 def test_one_dead_path_is_named_alone(tmp_path):
     """Hook and proxy fail independently; naming both would misdirect."""
     out = render(_health(0.2, 9.9), tmp_path)
-    assert "proxy (9.9d)" in out["msg"]
+    assert "9.9d" in out["msg"]
     assert "hook" not in out["msg"]
 
 
@@ -131,9 +145,28 @@ def test_a_fresh_install_does_not_warn(tmp_path):
 
 def test_onboarding_problems_still_take_precedence(tmp_path):
     """An unconfigured install must not be told its proxy went quiet."""
-    out = render(_health(99, 99, status="no_artifacts"), tmp_path)
-    assert "No artifacts ingested" in out["msg"]
-    assert "compression" not in out["msg"]
+    out = render(_health(99, 99, status="no_data"), tmp_path)
+    assert out["title"] == "Getting Started"
+    assert "No sessions ingested" in out["msg"]
+    assert "proxy" not in out["msg"]
+
+
+def test_a_quiet_path_that_still_works_says_nothing(tmp_path):
+    """A running proxy with nothing to compress kept a banner up for days."""
+    assert render(_health(0.0, 10.9, stopped=()), tmp_path)["display"] == "none"
+
+
+def test_extractive_distillation_is_a_finished_setup(tmp_path):
+    """It is the default mode, not a step on the way to something else."""
+    assert render(_health(0.0, 0.0, status="extractive"), tmp_path)["display"] == "none"
+
+
+def test_a_dismissal_holds_until_the_problem_clears_or_changes(tmp_path):
+    down, later, fine = _health(0.0, 9.9), _health(0.0, 10.9), _health(0.0, 0.0)
+    out = render([down, "dismiss", later, fine, down], tmp_path)
+    assert out["seen"] == ["flex", "none", "none", "none", "flex"]
+    out = render([down, "dismiss", _health(9.9, 9.9)], tmp_path)
+    assert out["seen"] == ["flex", "none", "flex"]
 
 
 def test_a_page_talking_to_an_older_server_does_not_crash(tmp_path):
@@ -196,12 +229,12 @@ def test_an_agent_that_never_read_does_not_warn(tmp_path):
 def test_a_silent_compression_path_is_reported_before_a_silent_reader(tmp_path):
     """Both broken means the write path is the more fundamental failure."""
     health = _readers(_reader("cursor", "stale", 27.0))
-    health["compression_paths"] = {"hook": {"idle_days": 15.1},
-                                   "proxy": {"idle_days": 15.1}}
+    health["compression_paths"] = _health(15.1, 15.1)["compression_paths"]
 
     out = render(health, tmp_path)
 
-    assert "compression" in out["msg"]
+    assert "compression hook" in out["msg"]
+    assert "Cursor" not in out["msg"]
 
 
 def test_the_agents_chip_flags_a_silent_reader(tmp_path):

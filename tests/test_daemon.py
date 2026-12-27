@@ -231,6 +231,7 @@ def test_poll_cycle_missing_goose_db_does_not_crash(tmp_path):
         embedder,
         tmp_path / "projects",
         kimi_sessions_dir=tmp_path / "no-kimi",
+        kimi_code_sessions_dir=tmp_path / "no-kimi-code",
         goose_db_path=tmp_path / "missing" / "sessions.db",
     )
     assert state == {}

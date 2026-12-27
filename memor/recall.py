@@ -1,9 +1,14 @@
 from __future__ import annotations
+import dataclasses
 import os
+import re
 import time
+from bisect import bisect_left
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from memor.lookup import ref_for
 from memor.retrieve.similarity import DEFAULT_MIN_COSINE
 from memor.types import Scope
 
@@ -58,25 +63,71 @@ DEFAULT_MAX_TOKENS = 1500
 _TEXT_TRUNCATE_LEN = 600
 
 
-def _injected_token_count(artifact) -> int:
-    """Token cost of the text actually injected (after 600-char truncation)."""
-    if len(artifact.text) <= _TEXT_TRUNCATE_LEN:
-        return artifact.token_count
-    from memor.tokencount import count_tokens
-    return max(1, count_tokens(artifact.text[:_TEXT_TRUNCATE_LEN]))
-
-
 def _injected_text(artifact, inject_mode: str) -> str:
     if inject_mode == "fact":
         return artifact.meta.get("fact") or artifact.text
     return artifact.text
 
 
-def _injected_token_count_text(text: str, artifact) -> int:
-    if text == artifact.text and len(artifact.text) <= _TEXT_TRUNCATE_LEN:
-        return artifact.token_count
+#: How much of a long memory's opening is always kept: enough to say what it is
+#: about when the excerpt itself comes from further in.
+_EXCERPT_HEAD_LEN = 150
+_EXCERPT_WORD_RE = re.compile(r"[a-z0-9_]{3,}")
+_EXCERPT_STOP = frozenset("""
+    the and for was were are but not you our with that this from have has had
+    what why how who when where which did does can could should would will
+    into about there their then than them they its use used
+""".split())
+
+
+def excerpt(text: str, query: str = "", limit: int = _TEXT_TRUNCATE_LEN) -> str:
+    """At most ``limit`` characters of ``text``, chosen for ``query``.
+
+    Cutting at the front lost the answer whenever it came late, and agents put
+    conclusions last. When some later stretch covers more of the query's words
+    than the opening does, it is shown instead, after the first line or so.
+    Words are weighted by rarity within the text, so one repeated throughout
+    does not decide. Gaps are marked with "...".
+    """
+    if len(text) <= limit:
+        return text
+    opening = text[:limit] + "..."
+    terms = set(_EXCERPT_WORD_RE.findall(query.lower())) - _EXCERPT_STOP
+    found = [(m.start(), m.group()) for m in _EXCERPT_WORD_RE.finditer(text.lower())
+             if m.group() in terms]
+    if not found:
+        return opening
+    counts = Counter(word for _, word in found)
+
+    offsets = [at for at, _ in found]
+
+    def coverage(start: int, end: int) -> float:
+        inside = found[bisect_left(offsets, start):bisect_left(offsets, end)]
+        return sum(1.0 / counts[w] for w in
+                   {w for at, w in inside if at + len(w) <= end})
+
+    size = limit - _EXCERPT_HEAD_LEN
+    last = len(text) - size
+    # Windows open at a sentence or line, so an excerpt reads as prose; the
+    # final one covers a text whose last sentence is short.
+    starts = [m.end() for m in re.finditer(r"[.!?]\s+|\n+", text)
+              if _EXCERPT_HEAD_LEN <= m.end() < last] + [last]
+    # On a tie the later one: it runs past the matching words, not up to them.
+    best = max(starts, key=lambda s: (coverage(s, s + size), s))
+    if coverage(best, best + size) <= coverage(0, limit):
+        return opening
+    tail = "..." if best + size < len(text) else ""
+    return f"{text[:_EXCERPT_HEAD_LEN]} ... {text[best:best + size]}{tail}"
+
+
+def _delivered(artifact, inject_mode: str, query: str) -> tuple[str, int]:
+    """The text an agent is given for a hit, and what it costs in tokens."""
+    full = _injected_text(artifact, inject_mode)
+    text = excerpt(full, query)
+    if text == artifact.text:
+        return text, artifact.token_count
     from memor.tokencount import count_tokens
-    return max(1, count_tokens(text[:_TEXT_TRUNCATE_LEN]))
+    return text, max(1, count_tokens(text))
 
 
 #: Dense relevance floor, in true cosine (0.44875).
@@ -127,7 +178,8 @@ def _injected_token_count_text(text: str, artifact) -> int:
 DEFAULT_MIN_SIMILARITY = DEFAULT_MIN_COSINE
 
 
-def apply_budget(hits: list, max_tokens: int, inject_mode: str = "value") -> list:
+def apply_budget(hits: list, max_tokens: int, inject_mode: str = "value",
+                 query: str = "") -> list:
     """Keep hits in order until the next would exceed ``max_tokens``.
 
     The first hit is always kept, however large: an answer truncated by the
@@ -137,7 +189,7 @@ def apply_budget(hits: list, max_tokens: int, inject_mode: str = "value") -> lis
         return list(hits)
     kept, running = [], 0
     for h in hits:
-        cost = _injected_token_count_text(_injected_text(h.artifact, inject_mode), h.artifact)
+        cost = _delivered(h.artifact, inject_mode, query)[1]
         if running + cost > max_tokens and kept:
             break
         kept.append(h)
@@ -146,23 +198,22 @@ def apply_budget(hits: list, max_tokens: int, inject_mode: str = "value") -> lis
 
 
 def render_context(hits: list, project: str, status: str,
-                   inject_mode: str = "value") -> tuple[str, int, float, str]:
+                   inject_mode: str = "value",
+                   query: str = "") -> tuple[str, int, float, str]:
     """The context block an agent is given: ``(text, tokens, top_score, status
     message)``. Shared with anything that must deliver evidence exactly as
     recall does, such as the eval's hand-selected evidence arm."""
     top_score = hits[0].score if hits else 0.0
-    tokens = sum(_injected_token_count_text(_injected_text(h.artifact, inject_mode), h.artifact)
-                 for h in hits)
+    delivered = [_delivered(h.artifact, inject_mode, query) for h in hits]
+    tokens = sum(cost for _, cost in delivered)
     msg = _status_message(status, project, len(hits), tokens, top_score)
     lines = []
     if hits:
         lines.append(f"## Recalled Memories (project: {project})")
         lines.append("")
-        for i, h in enumerate(hits, 1):
+        for i, (h, (text, _)) in enumerate(zip(hits, delivered), 1):
             a = h.artifact
             kind_tag = a.meta.get("mem_type", a.kind)
-            raw_text = _injected_text(a, inject_mode)
-            text = raw_text if len(raw_text) <= _TEXT_TRUNCATE_LEN else raw_text[:_TEXT_TRUNCATE_LEN] + "..."
             source_parts = []
             sid = a.meta.get("session_id")
             if sid:
@@ -170,11 +221,19 @@ def render_context(hits: list, project: str, status: str,
             source_parts.append(_format_timestamp(a.created_at))
             source = ", ".join(source_parts)
             lines.append(f"### {i}. [{kind_tag}] {text}")
-            lines.append(f"Source: {source} | score: {h.score:.3f}")
+            lines.append(f"Source: {source} | score: {h.score:.3f} | ref: {ref_for(a.id)}")
             lines.append("")
     lines.append("---")
     lines.append(msg)
     return "\n".join(lines), tokens, top_score, msg
+
+
+def _best_of(ranked: list, k: int) -> list:
+    """The first ``k``, keeping the share recall reserves for distilled memories."""
+    from memor.retrieve.retriever import select_with_memory_lane
+
+    placed = [dataclasses.replace(h, score=-i) for i, h in enumerate(ranked)]
+    return [ranked[-int(h.score)] for h in select_with_memory_lane(placed, k)]
 
 
 def recall(query: str, project: str, db_path: str, *,
@@ -182,7 +241,10 @@ def recall(query: str, project: str, db_path: str, *,
            max_tokens: int = DEFAULT_MAX_TOKENS,
            min_similarity: float = DEFAULT_MIN_SIMILARITY,
            exclude_ids: set[str] | None = None,
-           session_id: str = "") -> RecallResult:
+           session_id: str = "", rerank: bool = False) -> RecallResult:
+    """``rerank`` reads a wider set of candidates against the query with a
+    cross-encoder. It takes about a second, so the per-prompt hook leaves it
+    off."""
     t0 = time.perf_counter()
 
     _use_keys = os.environ.get("MEMOR_LLM_DISTILL", "0").lower() in ("1", "true", "yes")
@@ -210,7 +272,9 @@ def recall(query: str, project: str, db_path: str, *,
         embedder = LocalEmbedder()
 
     store = SqliteStore(db_path, dim=embedder.dim)
-    retriever = Retriever(store, embedder, k=k, min_similarity=min_similarity,
+    from memor.retrieve import rerank as reranker
+    rerank = rerank and reranker.available()
+    retriever = Retriever(store, embedder, k=max(k, reranker.CANDIDATES) if rerank else k, min_similarity=min_similarity,
                           use_keys=_use_keys)
     # Exclusions travel in the scope, so the store drops them before the top k
     # is taken. Filtering the retriever's output instead, as this once did,
@@ -226,9 +290,11 @@ def recall(query: str, project: str, db_path: str, *,
     # exist, and cap hit count. Default profile is a no-op pass-through.
     from memor.recall_policy import apply_recall_policy
     hits, _policy_meta = apply_recall_policy(hits, threshold=threshold)
-    hits = apply_budget(hits, max_tokens, _inject_mode)
+    if rerank:
+        hits = _best_of(reranker.rerank(query, hits), k)
+    hits = apply_budget(hits, max_tokens, _inject_mode, query)
     status = _detect_status(store, project, len(hits)) if hits else "no_hits"
-    formatted, tokens, top_score, msg = render_context(hits, project, status, _inject_mode)
+    formatted, tokens, top_score, msg = render_context(hits, project, status, _inject_mode, query)
 
     ms = (time.perf_counter() - t0) * 1000
     return RecallResult(

@@ -143,8 +143,9 @@ def respond(req: dict, items: list[Artifact], served: set[str]) -> tuple[dict, l
         env_max = 0
     max_tokens = env_max if env_max > 0 else tier.max_tokens
     hits = [Hit(a, SCORE, {}) for a in items if a.id not in served]
-    hits = apply_budget(hits, max_tokens)
-    text, tokens, _, msg = render_context(hits, project, "ok" if hits else "no_hits")
+    hits = apply_budget(hits, max_tokens, query=query)
+    text, tokens, _, msg = render_context(
+        hits, project, "ok" if hits else "no_hits", query=query)
     return format_hook_response("claude", text or f"---\n{msg}"), [h.artifact for h in hits], tokens
 
 

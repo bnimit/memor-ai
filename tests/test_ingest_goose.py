@@ -105,6 +105,7 @@ def test_scan_all_sources_includes_goose_and_skips_missing(tmp_path):
     units = scan_all_sources(
         claude_projects_dir=tmp_path / "no-claude",
         kimi_sessions_dir=tmp_path / "no-kimi",
+        kimi_code_sessions_dir=tmp_path / "no-kimi-code",
         goose_db_path=db,
     )
     assert len(units) == 1

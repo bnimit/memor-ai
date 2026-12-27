@@ -2,6 +2,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -11,13 +12,15 @@ SOCK_PATH = Path.home() / ".memor" / "hook.sock"
 PID_PATH = Path.home() / ".memor" / "hook.pid"
 DEFAULT_DB = str(Path.home() / ".memor" / "memor.db")
 IDLE_TIMEOUT_S = 600
+_AGENT_NAME_RE = re.compile(r"[a-z0-9_-]{1,40}")
 
 
 def detect_agent(req: dict) -> str:
     # Install stamps MEMOR_HOOK_AGENT into the hook command; hook_cli forwards it
     # as `_memor_agent` so Kimi (Claude-shaped payload) and Goose stay distinct.
     stamped = req.get("_memor_agent")
-    if stamped in ("claude", "codex", "copilot", "cursor", "kimi", "goose", "jcode"):
+    # A well-formed name memor does not know is an agent added from outside.
+    if isinstance(stamped, str) and _AGENT_NAME_RE.fullmatch(stamped):
         return stamped
     # Goose uses `event` (not `hook_event_name`) and puts the prompt in `message`.
     if req.get("event") == "UserPromptSubmit" or (
@@ -43,40 +46,24 @@ def detect_agent(req: dict) -> str:
     return "claude"
 
 
+def _hook_of(agent: str):
+    from memor.agents import Hook, get
+
+    known = get(agent)
+    return known.hook if known and known.hook else Hook(paths=list, install=None, remove=None)
+
+
 def format_hook_response(agent: str, additional_context: str) -> dict:
-    if agent == "copilot":
-        return {"additionalContext": additional_context}
-    # Goose's advise-tier parser looks for hookSpecificOutput.additionalContext
-    # and does not require hookEventName.
-    if agent == "goose":
-        return {
-            "hookSpecificOutput": {
-                "additionalContext": additional_context,
-            }
-        }
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "UserPromptSubmit",
-            "additionalContext": additional_context,
-        }
-    }
+    return _hook_of(agent).reply(additional_context)
 
 
 def serialize_hook_stdout(agent: str, result: dict) -> str:
-    """Encode the hook response for the calling agent.
-
-    Kimi appends non-empty stdout as context text. Emitting JSON would inject the
-    JSON string literally, so Kimi gets the plain additionalContext instead.
-    """
-    if agent == "kimi":
+    """Encode the hook response for the calling agent."""
+    if _hook_of(agent).plain_text:
         hso = result.get("hookSpecificOutput") or {}
-        text = (
-            hso.get("additionalContext")
-            or result.get("additionalContext")
-            or ""
-        )
-        return text
+        return hso.get("additionalContext") or result.get("additionalContext") or ""
     return json.dumps(result)
+
 
 _embedder = None
 _last_activity = 0.0
@@ -181,6 +168,11 @@ def handle_request(req: dict, *, db_path: str = DEFAULT_DB,
     project = resolve_project(cwd) if cwd else "unknown"
     # Goose puts the prompt in `message`; everyone else uses `prompt`.
     query = req.get("prompt") or req.get("message") or ""
+    if not isinstance(query, str):
+        # Kimi Code sends the prompt as a list of content parts.
+        from memor.ingest.kimi import _user_input_text
+
+        query = _user_input_text(query)
     session_id = req.get("session_id", "")
 
     if embedder is _UNSET:

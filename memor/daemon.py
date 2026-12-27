@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from memor.agents.claude import CLAUDE_PROJECTS_DIR
 from memor.ingest.claude_code import parse_transcript
 from memor.ingest.sources import (
     IngestUnit,
@@ -16,7 +17,6 @@ from memor.ingest.sources import (
 from memor.store.sqlite_store import SqliteStore
 from memor.types import Scope
 
-CLAUDE_PROJECTS_DIR = Path.home() / ".claude" / "projects"
 STATE_DIR = Path.home() / ".memor"
 DEFAULT_DB = STATE_DIR / "memor.db"
 STATE_FILE = STATE_DIR / "ingested.json"
@@ -48,20 +48,15 @@ MAINTENANCE_STAMP = STATE_DIR / "last_maintenance"
 def _session_id_for(unit) -> str:
     """The session id a unit's recalls were logged under.
 
-    Each source names sessions differently, and the ingest side already
-    encodes those choices: Claude and jcode use the file stem, Kimi the parent
-    directory, Goose the id embedded in its state key. Mirrored here so the
-    feedback loop looks up the same rows the recall path wrote.
+    Each source names sessions differently, so its agent says how. The feedback
+    loop needs the same id to look up the rows the recall path wrote.
     """
-    agent = getattr(unit, "agent", "")
-    path = getattr(unit, "path", None)
-    if agent == "goose":
-        from memor.feedback import _goose_session_id
+    from memor.agents import get
 
-        return _goose_session_id(unit)
-    if path is None:
-        return ""
-    return path.parent.name if agent == "kimi" else path.stem
+    if getattr(unit, "session_id", ""):
+        return unit.session_id
+    agent = get(unit.agent)
+    return agent.session_id(unit) if agent else ""
 
 
 def _maintenance_due(now: float | None = None, *, interval: float | None = None) -> bool:
@@ -247,6 +242,8 @@ def ingest_unit(unit: IngestUnit, store: SqliteStore, embedder) -> int:
     if new_arts:
         vecs = embedder.embed([a.text for a in new_arts])
         store.add_artifacts(new_arts, vecs)
+    if existing and unit.agent in ("codex", "jcode"):
+        store.correct_late_dates([a for a in arts if a.id in existing])
 
     # A rewritten document must not leave its old paragraphs alive in recall.
     # Chunk ids are content-hashed, so an edited section produces a new id and
@@ -494,34 +491,21 @@ def run_poll_cycle(
     llm=None,
     distilled: DistillState | set[str] | None = None,
     *,
-    kimi_sessions_dir: Path | None = None,
-    kimi_json_path: Path | None = None,
-    goose_db_path: Path | None = None,
-    jcode_sessions_dir: Path | None = None,
-    codex_sessions_dir: Path | None = None,
-    cursor_db_path: Path | None = None,
     document_dirs: list[Path] | None = None,
+    **source_paths: Path | None,
 ) -> tuple[dict[str, float], DistillState, dict[str, int]]:
     """Run one poll cycle: ingest new units, then distill new sessions.
 
-    Claude is always scanned via ``projects_dir``. Kimi/Goose/Cursor are scanned
-    only when their path kwargs are provided (daemon/backfill pass home
+    Claude is always scanned via ``projects_dir``. Other sources are scanned
+    only when named in ``source_paths`` (the daemon and backfill pass home
     defaults; unit tests omit them so only the fixture Claude tree is used).
 
     Returns (updated ingest state, updated distilled set, chunks_by_agent).
     """
     distilled = DistillState.coerce(distilled)
 
-    units = scan_all_sources(
-        claude_projects_dir=projects_dir,
-        kimi_sessions_dir=kimi_sessions_dir,
-        kimi_json_path=kimi_json_path,
-        goose_db_path=goose_db_path,
-        jcode_sessions_dir=jcode_sessions_dir,
-        codex_sessions_dir=codex_sessions_dir,
-        cursor_db_path=cursor_db_path,
-        document_dirs=document_dirs,
-    )
+    units = scan_all_sources(claude_projects_dir=projects_dir,
+                             document_dirs=document_dirs, **source_paths)
 
     pending = [
         u for u in units
@@ -697,57 +681,50 @@ def run_backfill(
     embedder,
     *,
     projects_dir: Path | None = None,
-    kimi_sessions_dir: Path | None = None,
-    kimi_json_path: Path | None = None,
-    goose_db_path: Path | None = None,
-    jcode_sessions_dir: Path | None = None,
-    codex_sessions_dir: Path | None = None,
-    cursor_db_path: Path | None = None,
     document_dirs: list[Path] | None = None,
     llm=None,
+    **source_paths: Path | None,
 ) -> dict[str, int]:
     """One-shot ingest across local agent sources. Returns chunk counts by agent."""
-    paths = default_local_source_paths()
+    paths = {**default_local_source_paths(),
+             **{k: v for k, v in source_paths.items() if v is not None}}
+    claude_dir = paths.pop("claude_projects_dir")
     state = load_state()
     distilled = load_distilled_state()
     state, distilled, counts = run_poll_cycle(
         state,
         store,
         embedder,
-        projects_dir if projects_dir is not None else paths["claude_projects_dir"],
+        projects_dir if projects_dir is not None else claude_dir,
         llm=llm,
         distilled=distilled,
-        kimi_sessions_dir=(
-            kimi_sessions_dir if kimi_sessions_dir is not None
-            else paths["kimi_sessions_dir"]
-        ),
-        kimi_json_path=(
-            kimi_json_path if kimi_json_path is not None
-            else paths["kimi_json_path"]
-        ),
-        goose_db_path=(
-            goose_db_path if goose_db_path is not None
-            else paths["goose_db_path"]
-        ),
-        jcode_sessions_dir=(
-            jcode_sessions_dir if jcode_sessions_dir is not None
-            else paths["jcode_sessions_dir"]
-        ),
-        codex_sessions_dir=(
-            codex_sessions_dir if codex_sessions_dir is not None
-            else paths["codex_sessions_dir"]
-        ),
-        cursor_db_path=(
-            cursor_db_path if cursor_db_path is not None
-            else paths["cursor_db_path"]
-        ),
         document_dirs=(
-            document_dirs if document_dirs is not None
-            else _configured_document_dirs()
+            document_dirs if document_dirs is not None else _configured_document_dirs()
         ),
+        **paths,
     )
     save_state(state)
     save_distilled_state(distilled)
+    return counts
+
+
+def rescan_sources(store: SqliteStore, embedder, **source_paths) -> dict[str, int]:
+    """Re-read every session on disk, including ones already ingested.
+
+    A session is normally re-read only when its file changes, so a parser fix
+    never reaches finished sessions. This is the way to apply one. Ids already
+    stored are skipped, so nothing is duplicated or re-embedded. The daemon's
+    own state is left alone, and it distills whatever gained chunks.
+    """
+    counts: dict[str, int] = {}
+    for unit in scan_all_sources(**source_paths):
+        try:
+            added = ingest_unit(unit, store, embedder)
+        except Exception as e:
+            print(f"  ERROR rescanning {unit.state_key}: {e}")
+            continue
+        if added:
+            counts[unit.agent] = counts.get(unit.agent, 0) + added
     return counts
 
 
@@ -811,12 +788,7 @@ def run_daemon(poll_interval: int = POLL_INTERVAL, projects_dir: Path = CLAUDE_P
     state = load_state()
     distilled = load_distilled_state()
     paths = default_local_source_paths()
-    kimi_dir = paths["kimi_sessions_dir"]
-    kimi_json = paths["kimi_json_path"]
-    goose_db = paths["goose_db_path"]
-    jcode_dir = paths["jcode_sessions_dir"]
-    codex_dir = paths["codex_sessions_dir"]
-    cursor_db = paths["cursor_db_path"]
+    del paths["claude_projects_dir"]
     doc_dirs = _configured_document_dirs()
 
     llm = _make_llm()
@@ -829,11 +801,8 @@ def run_daemon(poll_interval: int = POLL_INTERVAL, projects_dir: Path = CLAUDE_P
 |_| |_| |_|\___|_| |_| |_|\___/|_|        \__,_|_|
 """)
     print(f"  watching:      {projects_dir}")
-    print(f"                 {kimi_dir}")
-    print(f"                 {goose_db}")
-    print(f"                 {jcode_dir}")
-    print(f"                 {codex_dir}")
-    print(f"                 {cursor_db}")
+    for _p in paths.values():
+        print(f"                 {_p}")
     for _d in doc_dirs:
         print(f"                 {_d} (documents)")
     print(f"  db:            {DEFAULT_DB}")
@@ -848,13 +817,7 @@ def run_daemon(poll_interval: int = POLL_INTERVAL, projects_dir: Path = CLAUDE_P
             print(f"[{time.strftime('%H:%M:%S')}] polling...")
             state, distilled, _ = run_poll_cycle(
                 state, store, embedder, projects_dir, llm=llm, distilled=distilled,
-                kimi_sessions_dir=kimi_dir,
-                kimi_json_path=kimi_json,
-                goose_db_path=goose_db,
-                jcode_sessions_dir=jcode_dir,
-                codex_sessions_dir=codex_dir,
-                cursor_db_path=cursor_db,
-                document_dirs=doc_dirs,
+                document_dirs=doc_dirs, **paths,
             )
             save_state(state)
             save_distilled_state(distilled)

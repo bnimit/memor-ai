@@ -191,3 +191,28 @@ def test_failover_restores_kimi_backup(mock_home):
     assert not is_proxy_agent("kimi")
     assert get_proxy_upstream("kimi") is None
     assert config_path.read_text() == original
+
+
+def test_moving_to_kimi_code_while_proxied_keeps_both_configs(mock_home):
+    """The backup is kimi-cli's; restoring it over Kimi Code's would lose that."""
+    from memor.proxy.install import install_agent_proxy, uninstall_agent_proxy
+
+    old = _setup_kimi_config(mock_home) or _kimi_config_path(mock_home)
+    before = old.read_text()
+    install_agent_proxy("kimi", 8421)
+    new = mock_home / ".kimi-code" / "config.toml"
+    new.parent.mkdir()
+    new.write_text(before + "# new\n")
+    uninstall_agent_proxy("kimi")
+    assert old.read_text() == before
+    assert new.read_text() == before + "# new\n"
+
+    new.unlink()
+    new.parent.rmdir()
+    install_agent_proxy("kimi", 8421)
+    new.parent.mkdir()
+    new.write_text(before + "# new\n")
+    install_agent_proxy("kimi", 8421)
+    assert old.read_text() == before and "127.0.0.1:8421" in new.read_text()
+    uninstall_agent_proxy("kimi")
+    assert new.read_text() == before + "# new\n"

@@ -4,6 +4,98 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Integrations that looked installed and never ran, and memories cut short
+
+**Fixed**
+
+- **The Codex hook never loaded.** It was written to
+  `~/.codex/hooks/hooks.json` in a flat shape; Codex reads
+  `~/.codex/hooks.json` and only nested handler groups, and ignores anything
+  else without a warning. Re-run `memor install-hook --agent codex`, then
+  approve the hook with `/hooks` in Codex. The old entry is removed.
+- **Claude Code never saw memor's MCP server.** It was registered in
+  `~/.claude/settings.json`, which Claude Code does not read MCP servers from.
+  It now goes in `~/.claude.json`, labelled as Claude's. Re-run
+  `memor install-proxy --agent claude`.
+- **`memor doctor` reports both** of the misplaced registrations above.
+- **A recalled memory lost its conclusion.** Hits were cut to their first 600
+  characters. The same budget now goes to the opening plus the stretch that
+  best matches the question, when that is further in.
+- **A project with one relevant memory recalled nothing.** A lone candidate
+  was normalized to the worst score in its pool, just under the threshold.
+- **Decisions made in Claude Code's question boxes, and prompts typed while it
+  was working, were never stored.** Both are now.
+- **One torn line lost a whole Claude session.** It now costs that line.
+- **Codex and jcode messages were dated by their file**, so old work ranked as
+  new. Each message now keeps its own date where the source records one.
+- **The proxy shortened the originals it was asked for.** A long
+  `memor_retrieve` result was compressed again into the same marker, so the
+  agent never got the text. Results of memor's own tools now pass untouched.
+- **Removing a proxy could remove or revive memor's MCP registration**, because
+  it restores the agent's whole config file. The registration now follows what
+  you last asked for.
+- **The MCP server replied to notifications and to methods it does not have**
+  as if they had succeeded. It now follows JSON-RPC, and answers `ping`.
+- **The dashboard warned about a proxy that was merely quiet.** The banner
+  appeared after two idle days, titled "Getting Started", and could not be
+  closed. It now appears only when something is broken (agents are routed to a
+  proxy that is not answering, or Claude is working and the compression hook
+  records nothing), says what to run, and can be dismissed until the problem
+  changes. Extractive distillation, the default, no longer counts as
+  unfinished setup.
+- **The dashboard's Hook light read "Off" whenever the hook was idle.** Its
+  helper exits after ten quiet minutes and restarts on demand; an installed
+  hook now reads "Ready".
+
+- **Kimi Code, which replaced kimi-cli, was not remembered.** memor read only
+  `~/.kimi`; it now also reads Kimi Code's sessions in `~/.kimi-code`, with
+  each message's own date. Recalled memories Kimi stores inside your message,
+  history copied by a fork, and sessions migrated from a kimi-cli that is still
+  on disk are not stored again.
+- **Hook recall failed in Kimi Code**, which sends the prompt as a list of
+  parts. `memor install-hook --agent kimi` now covers whichever Kimis are
+  present, and the proxy is set up on Kimi Code when both are.
+
+- **Reinstalling the Kimi hook could delete settings.** Everything between
+  memor's `[[hooks]]` entry and the next one went with it, model settings
+  included.
+- **Removing the proxy could drop the recall hook**, or bring back one that had
+  been removed, when it restored the agent's old config.
+
+**Changed**
+
+- Each agent is described in one module under `memor/agents/`. Ingest, the
+  feedback loop, the installers, `doctor` and the dashboard read that
+  description instead of each naming the agents. The proxy still has its own
+  list. `scan_all_sources` and the daemon no longer take `kimi_json_path`.
+- `memor grade-recalls` now covers Codex.
+
+**Added**
+
+- **Agents memor does not know can be added without changing it.** Sessions
+  written to `~/.memor/turns` in funes's JSONL format are read by the daemon,
+  and `memor check-turns` validates a file. A Python package can add the rest
+  through the `memor.agents` entry point group.
+- **`memor uninstall-hook`**, for one agent or `--all`.
+- **`memor doctor` asks the agents.** Claude Code, Codex, Copilot, Goose and
+  OpenCode report whether they loaded memor, and Codex whether its hook is
+  approved. `--no-ask` skips it.
+- **`memor_sessions` and `memor sessions`** list past sessions, find exact
+  wording in them, and digest one without a model.
+- **Optional reranking for `memor_recall`**: `pip install "memor-cli[rerank]"`.
+  On 120 held-out LongMemEval questions, five results held every session needed
+  87% of the time, up from 80%. The per-prompt hook does not use it.
+- **`memor install-mcp` covers every agent**: Claude Code, Codex, Cursor,
+  Copilot, Kimi, Goose, Jcode, Cline and OpenCode, by name or with `--all` for
+  those found on the machine. The proxy is not needed. `memor uninstall-mcp`
+  reverses it. An agent must now be named; it used to default to jcode.
+- **`memor_get`, an MCP tool that opens one recalled memory in full**, with the
+  messages around it, or the messages a distilled memory was made from. Every
+  recalled memory now prints the `ref` it takes.
+- `memor backfill --rescan` re-reads finished sessions, which is how the ingest
+  fixes above reach history already in the store. It adds what is missing and
+  corrects dates, and never duplicates.
+
 ## [0.17.0] - 2026-12-15
 
 ### Retrieval answers within scope, and distillation follows corrections

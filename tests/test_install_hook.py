@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from memor.cli import _install_hook_logic
+from memor.agents.claude import _install_hook_logic
 
 
 def test_install_hook_creates_settings(tmp_path):

@@ -167,3 +167,56 @@ def test_codex_units_reach_the_daemon_registry(tmp_path):
     units = scan_all_sources(claude_projects_dir=None, codex_sessions_dir=tmp_path)
     assert [u.agent for u in units] == ["codex"]
     assert units[0].parse()
+
+
+def test_messages_keep_their_own_dates_and_old_rows_are_corrected(tmp_path):
+    """Dated by file mtime, a months-old message ranked as written today."""
+    from datetime import datetime, timezone
+
+    from memor.daemon import rescan_sources
+    from memor.embed.fake import FakeEmbedder
+    from memor.store.sqlite_store import SqliteStore
+
+    path = _rollout(tmp_path, records=[
+        _msg("user", "switch the queue to redis streams instead of rabbit please",
+             ts="2026-01-05T00:00:00Z"),
+        _msg("user", "and this one has a timestamp that nothing can parse at all", ts="?"),
+    ])
+    stated = datetime(2026, 1, 5, tzinfo=timezone.utc).timestamp()
+    mtime = path.stat().st_mtime
+    arts = parse_session(path, "p")
+    assert [a.created_at for a in arts] == [stated, mtime]
+
+    # A store written before the fix holds the same ids under the mtime.
+    e = FakeEmbedder(dim=16)
+    store = SqliteStore(str(tmp_path / "m.db"), dim=16)
+    for a in arts:
+        a.created_at = mtime
+    store.add_artifacts(arts, e.embed([a.text for a in arts]))
+
+    def dates():
+        return [r["created_at"] for r in store.db.execute(
+            "SELECT created_at FROM artifacts ORDER BY id")]
+    assert rescan_sources(store, e, codex_sessions_dir=tmp_path) == {}
+    assert dates() == [stated, mtime]
+    # A later fallback date never overwrites a stated one.
+    for a in arts:
+        a.created_at = mtime + 99
+    store.correct_late_dates(arts)
+    assert dates() == [stated, mtime]
+
+
+def test_rescan_adds_what_an_earlier_parser_missed(tmp_path):
+    from memor.daemon import rescan_sources
+    from memor.embed.fake import FakeEmbedder
+    from memor.store.sqlite_store import SqliteStore
+
+    path = _rollout(tmp_path, records=[
+        _msg("user", "switch the queue to redis streams instead of rabbit please"),
+        _msg("user", "keep the retry limit at three attempts for every worker")])
+    e = FakeEmbedder(dim=16)
+    store = SqliteStore(str(tmp_path / "m.db"), dim=16)
+    first = parse_session(path, "demo-app")[:1]
+    store.add_artifacts(first, e.embed([a.text for a in first]))
+    assert rescan_sources(store, e, codex_sessions_dir=tmp_path) == {"codex": 1}
+    assert rescan_sources(store, e, codex_sessions_dir=tmp_path) == {}

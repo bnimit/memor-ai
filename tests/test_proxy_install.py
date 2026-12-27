@@ -400,14 +400,40 @@ def test_install_claude_proxy_registers_mcp(mock_home, monkeypatch):
     # Verify settings include both proxy and MCP
     settings = json.loads(settings_path.read_text())
     assert settings["env"]["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:8421"
-    assert "mcpServers" in settings
-    assert "memor_retrieve" in settings["mcpServers"]
-    assert settings["mcpServers"]["memor_retrieve"]["command"] == fake_binary
-    assert settings["mcpServers"]["memor_retrieve"]["args"] == []
-    
-    # Verify MCP backup was created
-    mcp_backup = memor_dir / "mcp-backup-claude.json"
-    assert mcp_backup.exists()
+    # Claude Code reads user-scoped servers from ~/.claude.json, not settings.
+    assert "mcpServers" not in settings
+    entry = json.loads((mock_home / ".claude.json").read_text())["mcpServers"]["memor_retrieve"]
+    assert entry["command"] == fake_binary
+    assert entry["args"] == []
+    assert entry["env"] == {"MEMOR_HOOK_AGENT": "claude"}
+
+
+def test_claude_mcp_registration_preserves_state_and_moves_the_old_entry(mock_home):
+    """~/.claude.json holds Claude Code's own state; only our entry may change."""
+    from memor.cli import check_registrations
+
+    (mock_home / ".memor").mkdir(exist_ok=True)
+    (mock_home / ".claude").mkdir()
+    settings_path = mock_home / ".claude" / "settings.json"
+    settings_path.write_text(json.dumps(
+        {"model": "x", "mcpServers": {"memor_retrieve": {"command": "old"}}}))
+    state_path = mock_home / ".claude.json"
+    state = {"projects": {"/caf\u00e9": {}}, "mcpServers": {"other": {"command": "o"}}}
+    state_path.write_text(json.dumps(state))
+    state_path.chmod(0o600)
+    assert len(check_registrations(mock_home)) == 1
+
+    with patch("shutil.which", return_value="/fake/memor-retrieve-mcp"):
+        install_claude_proxy(8421)
+    after = json.loads(state_path.read_text())
+    assert after["projects"] == state["projects"]
+    assert set(after["mcpServers"]) == {"other", "memor_retrieve"}
+    assert state_path.stat().st_mode & 0o777 == 0o600
+    assert check_registrations(mock_home) == []
+
+    uninstall_agent_proxy("claude")
+    assert json.loads(state_path.read_text()) == state
+    assert json.loads(settings_path.read_text()) == {"model": "x"}
 
 
 def test_install_codex_proxy_registers_mcp(mock_home, monkeypatch):
@@ -596,8 +622,8 @@ def test_uninstall_removes_mcp_server(mock_home):
     # Verify both proxy and MCP are present
     settings = json.loads(settings_path.read_text())
     assert "ANTHROPIC_BASE_URL" in settings["env"]
-    assert "mcpServers" in settings
-    assert "memor_retrieve" in settings["mcpServers"]
+    state_path = mock_home / ".claude.json"
+    assert "memor_retrieve" in json.loads(state_path.read_text())["mcpServers"]
     
     # Uninstall
     uninstall_agent_proxy("claude")
@@ -606,4 +632,4 @@ def test_uninstall_removes_mcp_server(mock_home):
     settings = json.loads(settings_path.read_text())
     assert settings == original
     assert "env" not in settings
-    assert "mcpServers" not in settings
+    assert "mcpServers" not in json.loads(state_path.read_text())
