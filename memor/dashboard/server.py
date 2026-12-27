@@ -5,6 +5,7 @@ import time as _time
 from pathlib import Path
 from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from memor.liveness import liveness_summary
 from memor.store.sqlite_store import SqliteStore
 
@@ -26,13 +27,27 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     app = FastAPI(title="Memor Dashboard")
     _db_path = db_path
-    _cached_store: SqliteStore | None = None
+    _first_store: SqliteStore | None = None
+    _store_lock = threading.Lock()
+    _per_thread = threading.local()
 
     def _store() -> SqliteStore:
-        nonlocal _cached_store
-        if _cached_store is None:
-            _cached_store = SqliteStore(_db_path, dim=_get_dim(_db_path))
-        return _cached_store
+        """This thread's own connection to the store.
+
+        Endpoints run on worker threads and the page calls a dozen at once. On
+        one shared connection a second open tab made some of them fail and
+        others answer 200 with the wrong rows. The first caller opens the store
+        and migrates it while the rest wait; every thread then reads through a
+        connection of its own, closed when the thread ends.
+        """
+        nonlocal _first_store
+        store = getattr(_per_thread, "store", None)
+        if store is None:
+            with _store_lock:
+                if _first_store is None:
+                    _first_store = SqliteStore(_db_path, dim=_get_dim(_db_path))
+            store = _per_thread.store = _first_store.another_connection()
+        return store
 
     # Three endpoints need the same parse of ~2,300 transcripts, and the page
     # loads them at once. Each held its own cache, so a cold dashboard paid for
@@ -71,6 +86,10 @@ def create_app(db_path: str | None = None) -> FastAPI:
         "Expires": "0",
     }
 
+    # The page's typeface ships with the package. It used to come from Google
+    # Fonts, which told a third party every time a local-only dashboard opened.
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
     @app.get("/", response_class=HTMLResponse)
     def index():
         html_path = STATIC_DIR / "index.html"
@@ -103,6 +122,20 @@ def create_app(db_path: str | None = None) -> FastAPI:
         recall_stats["project_count"] = project_count
         recall_stats["global_memories"] = global_count
         return recall_stats
+
+    @app.get("/api/helped")
+    def helped_summary():
+        """What the front page leads with: memories put to use, and which."""
+        from memor.dashboard.helped import helped
+
+        return helped(_store())
+
+    @app.get("/api/memories")
+    def memories(limit: int = Query(50, ge=1, le=500)):
+        """The newest memories, each as one readable line."""
+        from memor.dashboard.helped import recent_memories
+
+        return recent_memories(_store(), limit=limit)
 
     @app.get("/api/projects")
     def projects():

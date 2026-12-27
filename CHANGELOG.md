@@ -4,6 +4,70 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-27
+
+### The dashboard, redesigned
+
+It used to open on a token count. It now opens on the reason to install memor:
+how often an agent already knew something, and what that was. The look is
+Evergreen, a deep green page where pink only ever means memor helped. The system
+is written down in `DESIGN.md`.
+
+**Added**
+
+- **Overview leads with memories that were used**, twelve weeks of them, and the
+  latest moments: what was asked, what was remembered, and the session it came
+  from. It is labelled as an estimate, because it is one. Weeks with nothing to
+  count, and new installs, get their own sentence instead of a zero.
+- **What it saved you, after paying for memory.** Tokens recall put into prompts
+  are taken off the tokens compression removed. If that is not positive, it says
+  so.
+- **A Memories page** listing each memory as one readable line, with its origin
+  and how often it has been used.
+- **An Agents page**, which also lists agents that have never read anything.
+- `/api/helped` and `/api/memories`.
+- **Daylight**, a light version, in the footer. Evergreen is the default whatever
+  the system setting.
+
+**Changed**
+
+- **Four pages:** Overview, Memories, Evidence and Agents. Lifetime savings,
+  savings by period and by model, and service status moved to Evidence. Memory
+  quality and provenance are on Memories. Existing links still open.
+- **Every page says whether memor is working**, in one line at the top.
+- **Savings are drawn to scale**, saved against what was still sent.
+- **The page no longer contacts Google Fonts.** The typeface ships with the
+  package, so nothing on the dashboard leaves the machine. A test holds that.
+- **Tables sort and filter from the keyboard**, and status is shown by shape as
+  well as colour.
+
+**Fixed**
+
+- Choosing a period hid the cross-tool section.
+- Resizing the window on some pages requested an agent page that does not exist.
+- The 30-second refresh reset the provenance graph's project and zoom, and zoom
+  and pan stopped working after switching project.
+- When the server stopped, the page replaced real figures with "No savings
+  measured yet". It now keeps the last figures and says the server is not
+  responding.
+- The daily table unrolled every day ever recorded. It now shows eight rows and
+  a button for the rest.
+- "Proxy savings by agent" and each agent's "Proxy saved" included hook
+  savings, because both paths write to one ledger. They are now labelled as the
+  two together.
+- New users were shown "Status: no_data". Each setup state now has its own
+  sentence and next step.
+- On phones, tables hid their deciding column off screen, and swiping on the
+  provenance graph trapped the page. Tables fold, and the graph has zoom buttons
+  and prints a node's text when it is tapped or reached with the arrow keys.
+- A project distilled for the first time was missing from the provenance list
+  until the page was reloaded.
+- **With two tabs open, figures could be wrong.** Every request shared one
+  database connection across threads, so a second page load made some endpoints
+  fail and others return another query's rows as if nothing had happened. Each
+  thread now reads through its own connection, and simultaneous first requests
+  no longer each run the migrations.
+
 ### Integrations that looked installed and never ran, and memories cut short
 
 **Fixed**

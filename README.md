@@ -727,7 +727,7 @@ Memor tracks whether recalled memories actually get used by the agent, and wheth
 
 The quality formula is Bayesian: `(uses - negatives + 1) / (recalls + 2)`, clamped to `[0, 1]`. One correction weighs as much as one positive use, so harmful memories drop fast. Memories never recalled in 30+ days get automatically deactivated. Near-duplicate memories are compacted into one.
 
-> **Known limitation.** The analyzer currently over-counts in both directions: it attributes usage by time window rather than per recall, so on a long-running session an artifact can accrue more uses than it had recalls, and one rejection phrase anywhere in a session penalizes every artifact recalled in it. Quality scores derived from such counts fall back to the neutral prior, so ranking is unaffected, but the per-memory `used` / `rejected` figures are not yet trustworthy, and the dashboard hides that table until they are.
+> **This is an estimate.** Each verdict belongs to the recall that served the memory and is judged only on what was written after it, but "used" means the words or the meaning overlapped, not that the memory was the reason. The dashboard labels it that way, and hides the quality table if its counts ever contradict each other.
 
 ---
 
@@ -762,18 +762,20 @@ This means your coding habits and preferences follow you into new projects from 
 memor dashboard
 ```
 
-Trading-desk style UI with an **Overview** plus per-agent panes (Claude, Cursor, Codex, Copilot, Kimi, Goose):
+Opens on whether memor is helping: how often an agent used something it already knew. Everything is served from your machine and nothing is requested from any other host.
 
-- **Overview.** Status chips (proxy / hook / daemon, plus which agents are actually *reading* memory and how long any has been silent), lifetime tokens saved with a dollar estimate priced per model, the 30-day savings curve, savings by day / week / month with averages, and savings by model
-- **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in). Models memor has no price for use the flat rate you set on the Overview; add or correct rates in `~/.memor/config.json`:
+- **Overview.** How many times this week a recalled memory showed up in an agent's work, the latest of those moments (what was asked, what was remembered, which session it came from), the tokens left over after paying for memory itself, and what was learned this week
+- **Memories.** Every memory as one readable line, with its project, the agent it came from and how often it has been used, plus which ones earn their place and a graph tracing each back to its session
+- **Evidence.** Service status, lifetime tokens saved with a dollar estimate priced per model, savings by day / week / month and by model, compression, whether recall reduces work, and recent recalls
+- **Agents.** Which agents read memory, how long any has been silent, what each one saved, whether memory carries between them, and a page for each (Claude, Cursor, Codex, Copilot, Kimi, Goose, jcode)
+- **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in). Models memor has no price for use the flat rate you set on Evidence; add or correct rates in `~/.memor/config.json`:
 
   ```json
   {"model_prices": {"gpt-5.5": {"input": 1.25, "cache_read": 0.125}}}
   ```
 
   The figure is an estimate, not an invoice: Bedrock, Vertex and Foundry price differently, most resends of a saved token are cache reads (shown as the lower bound), and on a subscription plan saved tokens are headroom, not a lower bill. Savings recorded before models were tracked carry none and are priced at the flat rate.
-- **Agent desks.** Click a tab (or a desk tile) for that environment’s hit rate, latency, proxy savings %, recall volume chart, savings curve, and filtered recalls
-- **Proxy savings by agent.** Every agent routed through the proxy
+- **Colours.** Evergreen by default; Daylight, a light version, is one click away in the footer
 
 ---
 

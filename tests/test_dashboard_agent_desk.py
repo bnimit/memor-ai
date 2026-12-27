@@ -103,7 +103,7 @@ def test_dashboard_html_has_desk_tabs(tmp_path):
     assert "cum-saved-lifetime" in html
     assert "hero-subtitle" in html
     assert "hero-recall-pill" in html
-    assert "badge-cursor" in html
+    assert "cursor: 'Cursor'" in html
     # The Cursor wire MITM was removed — no chip, colour, or label may survive.
     assert "cursor-wire" not in html
     assert "cursor_wire" not in html
@@ -284,15 +284,20 @@ def test_moved_sections_are_nested_in_the_pane_that_loads_them(tmp_path):
     """
     app, _ = _seed(tmp_path)
     owner = _pane_of(TestClient(app).get("/").text)
-    for el_id in ("savings-periods-section", "recall-baseline-section",
-                  "quality-section", "proxy-savings-section", "trend-chart",
-                  "e-latency", "projects-body", "recalls-body",
-                  "agent-compare-section", "cross-tool-section",
-                  "compression-panel"):
-        assert owner.get(el_id) == "pane-measure", el_id
-    for el_id in ("savings-equity", "cum-saved-lifetime", "hero-subtitle",
-                  "hero-recall-pill"):
-        assert owner.get(el_id) == "pane-overview", el_id
+    expected = {
+        "pane-overview": ("hp-headline", "hp-weeks", "hp-moments", "hp-net", "hp-learned"),
+        "pane-measure": ("savings-equity", "cum-saved-lifetime", "hero-subtitle",
+                         "hero-recall-pill", "savings-breakdown", "status-row",
+                         "savings-periods-section", "recall-baseline-section",
+                         "recall-worth-panel", "trend-chart", "e-latency",
+                         "projects-body", "recalls-body", "compression-panel"),
+        "pane-provenance": ("mem-body", "quality-section", "prov-graph"),
+        "pane-agents": ("agent-compare-section", "proxy-savings-section",
+                        "cross-tool-section"),
+    }
+    for pane, el_ids in expected.items():
+        for el_id in el_ids:
+            assert owner.get(el_id) == pane, el_id
     assert owner.get("ap-contrib-body") == "pane-agent"
 
 

@@ -138,6 +138,28 @@ def test_index_html_served(tmp_path):
     assert "text/html" in r.headers["content-type"]
 
 
+def test_page_loads_nothing_from_another_host(tmp_path):
+    """A local-only dashboard must not tell a third party it was opened.
+
+    The typeface used to be an @import from Google Fonts. It ships with the
+    package now, so the page must reference only itself, and the file it
+    references must actually be served.
+    """
+    import re
+    from fastapi.testclient import TestClient
+    db_path = str(tmp_path / "m.db")
+    SqliteStore(db_path, dim=16)
+    from memor.dashboard.server import create_app
+    client = TestClient(create_app(db_path))
+    html = client.get("/").text
+    loaded = re.findall(r"""(?:url\(|src=|href=|@import\s)['"]?([^'")\s>]+)""", html)
+    assert loaded, "expected the page to load its font"
+    assert [u for u in loaded if "//" in u] == []
+    for url in {u for u in loaded if u.startswith("static/")}:
+        r = client.get("/" + url)
+        assert r.status_code == 200 and r.content[:4] == b"wOF2", url
+
+
 def test_page_is_never_served_from_cache(tmp_path):
     """A cached page renders old markup against a correctly-updated API.
 

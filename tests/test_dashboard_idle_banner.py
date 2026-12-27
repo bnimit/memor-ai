@@ -17,6 +17,7 @@ than the silence this replaced.
 """
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import shutil
@@ -24,6 +25,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
+from memor.store.sqlite_store import SqliteStore
 
 INDEX = (Path(__file__).resolve().parent.parent
          / "memor" / "dashboard" / "static" / "index.html")
@@ -146,8 +149,8 @@ def test_a_fresh_install_does_not_warn(tmp_path):
 def test_onboarding_problems_still_take_precedence(tmp_path):
     """An unconfigured install must not be told its proxy went quiet."""
     out = render(_health(99, 99, status="no_data"), tmp_path)
-    assert out["title"] == "Getting Started"
-    assert "No sessions ingested" in out["msg"]
+    assert out["title"] == "Getting started"
+    assert "No sessions read yet" in out["msg"]
     assert "proxy" not in out["msg"]
 
 
@@ -167,6 +170,20 @@ def test_a_dismissal_holds_until_the_problem_clears_or_changes(tmp_path):
     assert out["seen"] == ["flex", "none", "none", "none", "flex"]
     out = render([down, "dismiss", _health(9.9, 9.9)], tmp_path)
     assert out["seen"] == ["flex", "none", "flex"]
+
+
+def test_every_setup_state_the_server_sends_has_its_own_sentence(tmp_path):
+    """The page once matched names the server never sent, so a new user read
+    "Status: no_data". These are get_onboarding_status()'s real answers."""
+    source = inspect.getsource(SqliteStore.get_onboarding_status)
+    states = set(re.findall(r'return "(\w+)"', source)) - {"full", "extractive"}
+    assert states == {"no_data", "ingesting"}  # the other two are finished setups
+    seen = set()
+    for state in states:
+        msg = render(_health(None, None, status=state), tmp_path)["msg"]
+        assert msg and state not in msg
+        seen.add(msg)
+    assert len(seen) == len(states)
 
 
 def test_a_page_talking_to_an_older_server_does_not_crash(tmp_path):
