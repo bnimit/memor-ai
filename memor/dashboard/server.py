@@ -588,10 +588,10 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     def _recall_hook_installed() -> bool:
         """Whether any agent's config registers memor's recall hook."""
-        from memor.cli import AGENT_CHOICES, kimi_config_path
+        from memor.cli import AGENT_CHOICES, kimi_config_paths
 
         paths = [Path(p).expanduser() for _, p, _ in AGENT_CHOICES]
-        paths += [kimi_config_path(),
+        paths += [*kimi_config_paths(),
                   Path.home() / ".agents/plugins/memor/hooks/hooks.json"]
         for path in paths:
             try:

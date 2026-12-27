@@ -49,7 +49,7 @@ def _session_id_for(unit) -> str:
     """The session id a unit's recalls were logged under.
 
     Each source names sessions differently, and the ingest side already
-    encodes those choices: Claude and jcode use the file stem, Kimi the parent
+    encodes those choices: Claude and jcode use the file stem, Kimi the session
     directory, Goose the id embedded in its state key. Mirrored here so the
     feedback loop looks up the same rows the recall path wrote.
     """
@@ -61,7 +61,11 @@ def _session_id_for(unit) -> str:
         return _goose_session_id(unit)
     if path is None:
         return ""
-    return path.parent.name if agent == "kimi" else path.stem
+    if agent == "kimi":
+        from memor.ingest.kimi import wire_session_id
+
+        return wire_session_id(path)
+    return path.stem
 
 
 def _maintenance_due(now: float | None = None, *, interval: float | None = None) -> bool:
@@ -498,6 +502,7 @@ def run_poll_cycle(
     *,
     kimi_sessions_dir: Path | None = None,
     kimi_json_path: Path | None = None,
+    kimi_code_sessions_dir: Path | None = None,
     goose_db_path: Path | None = None,
     jcode_sessions_dir: Path | None = None,
     codex_sessions_dir: Path | None = None,
@@ -518,6 +523,7 @@ def run_poll_cycle(
         claude_projects_dir=projects_dir,
         kimi_sessions_dir=kimi_sessions_dir,
         kimi_json_path=kimi_json_path,
+        kimi_code_sessions_dir=kimi_code_sessions_dir,
         goose_db_path=goose_db_path,
         jcode_sessions_dir=jcode_sessions_dir,
         codex_sessions_dir=codex_sessions_dir,
@@ -701,6 +707,7 @@ def run_backfill(
     projects_dir: Path | None = None,
     kimi_sessions_dir: Path | None = None,
     kimi_json_path: Path | None = None,
+    kimi_code_sessions_dir: Path | None = None,
     goose_db_path: Path | None = None,
     jcode_sessions_dir: Path | None = None,
     codex_sessions_dir: Path | None = None,
@@ -726,6 +733,10 @@ def run_backfill(
         kimi_json_path=(
             kimi_json_path if kimi_json_path is not None
             else paths["kimi_json_path"]
+        ),
+        kimi_code_sessions_dir=(
+            kimi_code_sessions_dir if kimi_code_sessions_dir is not None
+            else paths["kimi_code_sessions_dir"]
         ),
         goose_db_path=(
             goose_db_path if goose_db_path is not None
@@ -835,6 +846,7 @@ def run_daemon(poll_interval: int = POLL_INTERVAL, projects_dir: Path = CLAUDE_P
     paths = default_local_source_paths()
     kimi_dir = paths["kimi_sessions_dir"]
     kimi_json = paths["kimi_json_path"]
+    kimi_code_dir = paths["kimi_code_sessions_dir"]
     goose_db = paths["goose_db_path"]
     jcode_dir = paths["jcode_sessions_dir"]
     codex_dir = paths["codex_sessions_dir"]
@@ -852,6 +864,7 @@ def run_daemon(poll_interval: int = POLL_INTERVAL, projects_dir: Path = CLAUDE_P
 """)
     print(f"  watching:      {projects_dir}")
     print(f"                 {kimi_dir}")
+    print(f"                 {kimi_code_dir}")
     print(f"                 {goose_db}")
     print(f"                 {jcode_dir}")
     print(f"                 {codex_dir}")
@@ -872,6 +885,7 @@ def run_daemon(poll_interval: int = POLL_INTERVAL, projects_dir: Path = CLAUDE_P
                 state, store, embedder, projects_dir, llm=llm, distilled=distilled,
                 kimi_sessions_dir=kimi_dir,
                 kimi_json_path=kimi_json,
+                kimi_code_sessions_dir=kimi_code_dir,
                 goose_db_path=goose_db,
                 jcode_sessions_dir=jcode_dir,
                 codex_sessions_dir=codex_dir,

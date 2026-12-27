@@ -398,48 +398,17 @@ def _session_recalls(store: SqliteStore, session_id: str,
 
 
 def stamped_turns_from_kimi(wire_path: Path) -> list[StampedTurn]:
-    """Turns from a Kimi ``wire.jsonl``.
+    """Turns from a Kimi ``wire.jsonl``, of kimi-cli or Kimi Code.
 
-    Kimi records a protocol stream rather than a conversation: a user turn is a
-    ``TurnBegin`` envelope and an assistant turn arrives as a run of
-    ``ContentPart`` fragments. Consecutive assistant parts are joined, because
-    the n-gram check needs a whole reply to match against -- scored fragment by
-    fragment, a memory quoted across a sentence boundary would never register.
+    An assistant reply arrives as a run of fragments. Consecutive ones are
+    joined, because the n-gram check needs a whole reply to match against --
+    scored fragment by fragment, a memory quoted across a sentence boundary
+    would never register.
     """
+    from memor.ingest.kimi import wire_messages
+
     turns: list[StampedTurn] = []
-    try:
-        lines = wire_path.read_text(errors="replace").splitlines()
-    except OSError:
-        return []
-
-    from memor.ingest.kimi import _user_input_text
-
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            rec = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(rec, dict):
-            continue
-        msg = rec.get("message") or {}
-        payload = msg.get("payload") or {}
-        kind = msg.get("type")
-
-        if kind == "TurnBegin":
-            text = _user_input_text(payload.get("user_input")).strip()
-            role = "user"
-        elif kind == "ContentPart" and payload.get("type") == "text":
-            text = (payload.get("text") or "").strip()
-            role = "assistant"
-        else:
-            continue
-        if not text:
-            continue
-
-        stamp = _record_epoch(rec)
+    for _, stamp, role, text in wire_messages(wire_path):
         if turns and role == "assistant" and turns[-1][1] == "assistant":
             prev = turns[-1]
             turns[-1] = (prev[0], "assistant", prev[2] + " " + text.lower())

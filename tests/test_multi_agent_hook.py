@@ -349,13 +349,27 @@ def test_install_hook_goose(tmp_path):
     assert "memor-hook" in cmd
 
 
-def test_kimi_config_path_prefers_dot_kimi(tmp_path):
+def test_kimi_config_path_prefers_the_kimi_still_maintained(tmp_path):
     from memor.cli import kimi_config_path
+    assert kimi_config_path(tmp_path) == tmp_path / ".kimi-code" / "config.toml"
     (tmp_path / ".kimi").mkdir()
     (tmp_path / ".kimi" / "config.toml").write_text("x = 1\n")
+    assert kimi_config_path(tmp_path) == tmp_path / ".kimi" / "config.toml"
     (tmp_path / ".kimi-code").mkdir()
     (tmp_path / ".kimi-code" / "config.toml").write_text("x = 2\n")
-    assert kimi_config_path(tmp_path) == tmp_path / ".kimi" / "config.toml"
+    assert kimi_config_path(tmp_path) == tmp_path / ".kimi-code" / "config.toml"
+
+
+def test_a_prompt_sent_as_parts_is_recalled_for(tmp_path):
+    """Kimi Code's hook payload; a list used to reach the query as it was."""
+    db_path, e = _make_db(tmp_path)
+    req = {"cwd": "/proj", "session_id": "s1", "_memor_agent": "kimi", "prompt": [
+        {"type": "text", "text": "password hashing"},
+        {"type": "image_url", "image_url": {"url": "data:"}}]}
+    handle_request(req, db_path=db_path, embedder=e)
+    row = SqliteStore(db_path, dim=16).db.execute(
+        "SELECT agent, query_preview FROM recall_log").fetchone()
+    assert tuple(row) == ("kimi", "password hashing")
 
 
 # --- Agent tracking in recall_log ---

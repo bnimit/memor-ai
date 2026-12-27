@@ -98,7 +98,9 @@ def _opencode_entry() -> dict:
 
 def _kimi_paths() -> list[Path]:
     """The old kimi-cli and its successor, Kimi Code, whichever are present."""
-    new = _env_dir("KIMI_CODE_HOME", Path.home() / ".kimi-code")
+    from memor.ingest.kimi import kimi_code_home
+
+    new = kimi_code_home()
     old = _env_dir("KIMI_SHARE_DIR", Path.home() / ".kimi")
     return [d / "mcp.json" for d in (new, old) if d.is_dir()] or [new / "mcp.json"]
 

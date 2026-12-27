@@ -5,7 +5,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from memor.cli import kimi_config_path
+from memor.cli import kimi_config_path, kimi_config_paths
 from memor.config import clear_proxy_upstream, set_proxy_agent, set_proxy_upstream
 
 KIMI_VSCODE_DOCS = (
@@ -33,12 +33,29 @@ def _get_memor_dir() -> Path:
 
 
 def kimi_paths() -> tuple[Path, Path, str]:
-    """Return (config path, proxy backup path, empty-config placeholder)."""
-    return (
-        kimi_config_path(),
-        _get_memor_dir() / "proxy-backup-kimi.toml",
-        "",
-    )
+    """Return (config path, proxy backup path, empty-config placeholder).
+
+    A backup belongs to the config it was taken from. With one outstanding,
+    that is the config pointing at the proxy, which is kimi-cli's if the user
+    has moved to Kimi Code since: restoring it over Kimi Code's would replace
+    their new config with an old one.
+    """
+    backup = _get_memor_dir() / "proxy-backup-kimi.toml"
+    config = kimi_config_path()
+    if backup.exists():
+        config = next((p for p in kimi_config_paths() if _is_proxied(p)), config)
+    return config, backup, ""
+
+
+def _is_proxied(config_path: Path) -> bool:
+    from memor.config import proxy_port
+
+    try:
+        return any(_is_memor_localhost(line, proxy_port())
+                   for line in config_path.read_text().splitlines()
+                   if line.strip().startswith("base_url"))
+    except OSError:
+        return False
 
 
 def _escape_provider_key(key: str) -> str:
@@ -307,6 +324,8 @@ def install_kimi_proxy(port: int) -> None:
     from memor.proxy.install import backup_agent_config
 
     config_path = kimi_config_path()
+    if kimi_paths()[0] != config_path:
+        uninstall_kimi_proxy()  # there is room for one backup, and it is in use
     backup_agent_config("kimi")
 
     config_text = config_path.read_text() if config_path.exists() else ""
@@ -343,7 +362,8 @@ def uninstall_kimi_proxy() -> None:
 
 def strip_kimi_proxy_urls(port: int) -> str:
     """Best-effort remove Memor localhost base_url and x-agent header."""
-    config_path = kimi_config_path()
+    config_path = next((p for p in kimi_config_paths() if _is_proxied(p)),
+                       kimi_config_path())
     if not config_path.exists():
         return "kimi: no config file to strip"
 

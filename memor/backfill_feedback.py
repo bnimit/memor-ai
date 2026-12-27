@@ -31,6 +31,7 @@ def backfill_feedback(
     jcode_sessions_dir: Path | None = None,
     kimi_sessions_dir: Path | None = None,
     kimi_json_path: Path | None = None,
+    kimi_code_sessions_dir: Path | None = None,
     goose_db_path: Path | None = None,
     progress=None,
 ) -> int:
@@ -55,6 +56,9 @@ def backfill_feedback(
         kimi_json_path=(kimi_json_path
                         if kimi_json_path is not None
                         else defaults["kimi_json_path"]),
+        kimi_code_sessions_dir=(kimi_code_sessions_dir
+                                if kimi_code_sessions_dir is not None
+                                else defaults["kimi_code_sessions_dir"]),
         goose_db_path=(goose_db_path
                        if goose_db_path is not None
                        else defaults["goose_db_path"]),

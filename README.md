@@ -523,7 +523,7 @@ Both paths write to the same recall ledger, including recalls that return nothin
 | **Codex CLI** | Yes | Experimental, `memor install-proxy --agent codex` (Responses and Chat Completions) |
 | **Cursor** | Yes, own ingest, plus hooks | BYOK proxy + Shell compress hooks |
 | **Copilot CLI** | Yes | No, hooks only |
-| **Kimi CLI** | Yes | Yes, `memor install-proxy --agent kimi` |
+| **Kimi** (Kimi Code and the older kimi-cli) | Yes | Yes, `memor install-proxy --agent kimi` |
 | **Goose** | Yes | Yes, `memor install-proxy --agent goose` (auto-detects common Desktop custom providers like `custom_deepseek`; use `--upstream-url` if yours is custom) |
 | **Jcode** | Ingest via hooks; recall via MCP, `memor install-hook --agent jcode` then `memor install-mcp --agent jcode` | Yes, via a `PATH` shim, see [Jcode compression](#jcode-compression) |
 | **Cline** | On request, `memor install-mcp --agent cline` | Yes, `memor install-proxy --agent cline` |

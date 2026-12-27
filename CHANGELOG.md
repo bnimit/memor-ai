@@ -47,6 +47,15 @@ All notable changes to this project will be documented in this file.
   helper exits after ten quiet minutes and restarts on demand; an installed
   hook now reads "Ready".
 
+- **Kimi Code, which replaced kimi-cli, was not remembered.** memor read only
+  `~/.kimi`; it now also reads Kimi Code's sessions in `~/.kimi-code`, with
+  each message's own date. Recalled memories Kimi stores inside your message,
+  history copied by a fork, and sessions migrated from a kimi-cli that is still
+  on disk are not stored again.
+- **Hook recall failed in Kimi Code**, which sends the prompt as a list of
+  parts. `memor install-hook --agent kimi` now covers whichever Kimis are
+  present, and the proxy is set up on Kimi Code when both are.
+
 **Added**
 
 - **`memor install-mcp` covers every agent**: Claude Code, Codex, Cursor,

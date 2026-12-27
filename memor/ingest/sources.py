@@ -35,9 +35,11 @@ from memor.ingest.jcode import (
     scan_jcode_sessions,
 )
 from memor.ingest.kimi import (
+    KIMI_CODE_SESSIONS_DIR,
     KIMI_JSON_PATH,
     KIMI_SESSIONS_DIR,
     parse_wire,
+    scan_kimi_code_sessions,
     scan_kimi_sessions,
 )
 from memor.types import Artifact
@@ -91,10 +93,12 @@ def scan_kimi_units(
     *,
     kimi_json_path: Path = KIMI_JSON_PATH,
 ) -> list[IngestUnit]:
+    return _kimi_units(scan_kimi_sessions(sessions_dir, kimi_json_path=kimi_json_path))
+
+
+def _kimi_units(sessions: list[tuple[Path, str, str]]) -> list[IngestUnit]:
     units: list[IngestUnit] = []
-    for wire, project, session_id in scan_kimi_sessions(
-        sessions_dir, kimi_json_path=kimi_json_path
-    ):
+    for wire, project, session_id in sessions:
         try:
             mtime = wire.stat().st_mtime
         except OSError:
@@ -254,6 +258,7 @@ def scan_all_sources(
     claude_projects_dir: Path | None = None,
     kimi_sessions_dir: Path | None = None,
     kimi_json_path: Path | None = None,
+    kimi_code_sessions_dir: Path | None = None,
     goose_db_path: Path | None = None,
     jcode_sessions_dir: Path | None = None,
     codex_sessions_dir: Path | None = None,
@@ -273,6 +278,8 @@ def scan_all_sources(
             kimi_sessions_dir,
             kimi_json_path=kimi_json_path or KIMI_JSON_PATH,
         ))
+    if kimi_code_sessions_dir is not None:
+        units.extend(_kimi_units(scan_kimi_code_sessions(kimi_code_sessions_dir)))
     if goose_db_path is not None:
         units.extend(scan_goose_units(goose_db_path))
     if jcode_sessions_dir is not None:
@@ -292,6 +299,7 @@ def default_local_source_paths() -> dict[str, Path]:
         "claude_projects_dir": CLAUDE_PROJECTS_DIR,
         "kimi_sessions_dir": KIMI_SESSIONS_DIR,
         "kimi_json_path": KIMI_JSON_PATH,
+        "kimi_code_sessions_dir": KIMI_CODE_SESSIONS_DIR,
         "goose_db_path": GOOSE_DB_PATH,
         "jcode_sessions_dir": JCODE_SESSIONS_DIR,
         "codex_sessions_dir": CODEX_SESSIONS_DIR,

@@ -181,6 +181,11 @@ def handle_request(req: dict, *, db_path: str = DEFAULT_DB,
     project = resolve_project(cwd) if cwd else "unknown"
     # Goose puts the prompt in `message`; everyone else uses `prompt`.
     query = req.get("prompt") or req.get("message") or ""
+    if not isinstance(query, str):
+        # Kimi Code sends the prompt as a list of content parts.
+        from memor.ingest.kimi import _user_input_text
+
+        query = _user_input_text(query)
     session_id = req.get("session_id", "")
 
     if embedder is _UNSET:

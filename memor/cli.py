@@ -1135,16 +1135,22 @@ def _stamp_hook_command(agent: str, hook_command: str) -> str:
     return f"env MEMOR_HOOK_AGENT={agent} {hook_command}"
 
 
+def kimi_config_paths(home: Path | None = None) -> list[Path]:
+    """The config of each Kimi on this machine: Kimi Code, then kimi-cli.
+
+    kimi-cli is discontinued, and moving to Kimi Code leaves its folder behind,
+    so ``~/.kimi`` existing does not mean it is the one in use.
+    """
+    from memor.ingest.kimi import kimi_code_home
+
+    new = kimi_code_home() if home is None else home / ".kimi-code"
+    old = (home or Path.home()) / ".kimi"
+    return [d / "config.toml" for d in (new, old) if d.is_dir()] or [new / "config.toml"]
+
+
 def kimi_config_path(home: Path | None = None) -> Path:
-    """Prefer ~/.kimi/config.toml; fall back to ~/.kimi-code/config.toml."""
-    root = home if home is not None else Path.home()
-    primary = root / ".kimi" / "config.toml"
-    if primary.exists():
-        return primary
-    alt = root / ".kimi-code" / "config.toml"
-    if alt.exists():
-        return alt
-    return primary
+    """The config of the Kimi in use."""
+    return kimi_config_paths(home)[0]
 
 
 def _install_hook_logic_kimi(config_path: Path, hook_command: str) -> None:
@@ -1262,7 +1268,7 @@ AGENT_CHOICES = [
     ("claude", "~/.claude/settings.json", "Claude Code"),
     ("codex", "~/.codex/hooks.json", "Codex CLI"),
     ("copilot", "~/.copilot/hooks/memor.json", "Copilot CLI"),
-    ("kimi", "~/.kimi/config.toml", "Kimi CLI"),
+    ("kimi", "~/.kimi-code/config.toml", "Kimi"),
     ("goose", "~/.agents/plugins/memor/", "Goose"),
     ("jcode", "~/.jcode/config.toml", "Jcode"),
 ]
@@ -1398,8 +1404,11 @@ def install_hook(agent: str | None = typer.Option(
     elif agent == "copilot":
         _install_hook_logic_copilot(config_path, hook_bin)
     elif agent == "kimi":
-        config_path = kimi_config_path()
-        _install_hook_logic_kimi(config_path, hook_bin)
+        *others, config_path = kimi_config_paths()
+        for path in (*others, config_path):
+            _install_hook_logic_kimi(path, hook_bin)
+        for path in others:
+            typer.echo(f"Config updated: {path}")
     elif agent == "goose":
         _install_hook_logic_goose(config_path, hook_bin)
     elif agent == "jcode":
@@ -2104,7 +2113,7 @@ def install_proxy(
         elif agent == "kimi":
             install_agent_proxy("kimi", port)
             typer.echo(f"\nInstalled Kimi proxy:")
-            typer.echo(f"  Updated ~/.kimi/config.toml provider")
+            typer.echo(f"  Updated {kimi_config_path()} provider")
             typer.echo(f"  Set base_url=http://127.0.0.1:{port}/v1/...")
             typer.echo(f"  Stamped x-agent: kimi header")
         elif agent == "cline":
