@@ -56,8 +56,35 @@ All notable changes to this project will be documented in this file.
   parts. `memor install-hook --agent kimi` now covers whichever Kimis are
   present, and the proxy is set up on Kimi Code when both are.
 
+- **Reinstalling the Kimi hook could delete settings.** Everything between
+  memor's `[[hooks]]` entry and the next one went with it, model settings
+  included.
+- **Removing the proxy could drop the recall hook**, or bring back one that had
+  been removed, when it restored the agent's old config.
+
+**Changed**
+
+- Each agent is described in one module under `memor/agents/`. Ingest, the
+  feedback loop, the installers, `doctor` and the dashboard read that
+  description instead of each naming the agents. The proxy still has its own
+  list. `scan_all_sources` and the daemon no longer take `kimi_json_path`.
+- `memor grade-recalls` now covers Codex.
+
 **Added**
 
+- **Agents memor does not know can be added without changing it.** Sessions
+  written to `~/.memor/turns` in funes's JSONL format are read by the daemon,
+  and `memor check-turns` validates a file. A Python package can add the rest
+  through the `memor.agents` entry point group.
+- **`memor uninstall-hook`**, for one agent or `--all`.
+- **`memor doctor` asks the agents.** Claude Code, Codex, Copilot, Goose and
+  OpenCode report whether they loaded memor, and Codex whether its hook is
+  approved. `--no-ask` skips it.
+- **`memor_sessions` and `memor sessions`** list past sessions, find exact
+  wording in them, and digest one without a model.
+- **Optional reranking for `memor_recall`**: `pip install "memor-cli[rerank]"`.
+  On 120 held-out LongMemEval questions, five results held every session needed
+  87% of the time, up from 80%. The per-prompt hook does not use it.
 - **`memor install-mcp` covers every agent**: Claude Code, Codex, Cursor,
   Copilot, Kimi, Goose, Jcode, Cline and OpenCode, by name or with `--all` for
   those found on the machine. The proxy is not needed. `memor uninstall-mcp`

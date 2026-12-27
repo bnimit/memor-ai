@@ -573,8 +573,8 @@ be shown: messages, not tool output.
 ### MCP tools for every agent
 
 Hooks push memories in at the start of a prompt. The MCP server lets the model
-search (`memor_recall`) and open (`memor_get`) memories itself, part-way
-through a task. It needs no proxy:
+search (`memor_recall`), open (`memor_get`) and browse by session
+(`memor_sessions`) itself, part-way through a task. It needs no proxy:
 
 ```bash
 memor install-mcp --all              # every agent found on this machine
@@ -597,6 +597,63 @@ memor uninstall-mcp --all            # take it out again
 Your other servers are left alone, and a file memor cannot rewrite safely (one
 with comments, say) is reported and not touched. Removing the proxy leaves a
 registration made this way in place.
+
+### Browsing sessions
+
+Recall finds passages about a topic. `memor_sessions`, or `memor sessions` in a
+terminal, answers what it cannot:
+
+```bash
+memor sessions --project app --since 7d      # which sessions there were
+memor sessions 9f2c41ab                      # what one was about and how it ended
+memor sessions 9f2c41ab --find "retry_guard" # where an exact string was said
+```
+
+The digest is made of the session's own messages and the memories distilled
+from it, so it needs no model.
+
+### Better ranking for searches the agent asks for
+
+```bash
+pip install "memor-cli[rerank]" && memor setup-model
+```
+
+`memor_recall` then reads 30 candidates against the question with a small local
+model (23 MB) before answering. On 120 LongMemEval questions kept aside from
+the choice of model, five results held every session the answer needed 87% of
+the time, up from 80%, and an answering message was in the first three for 83%,
+up from 76%. It took 1.4 seconds on one CPU core. The per-prompt hook never
+does this, because it would hold up every prompt. `MEMOR_RERANK=0` turns it off.
+
+### Checking that an agent has loaded memor
+
+`memor doctor` asks Claude Code, Codex, Copilot, Goose and OpenCode, through
+their own commands, whether memor's tools are loaded, and asks Codex whether
+you have approved the hook. Kimi, Cline, Cursor and Jcode have no way to be
+asked, so for those it starts memor's server and checks that it answers. This
+takes a few seconds; `--no-ask` skips it.
+
+### Adding an agent memor does not know
+
+**Its sessions**, from any language: write them as `.jsonl` files anywhere under
+`~/.memor/turns/`, one line per turn, and the daemon reads them.
+
+```json
+{"session_id": "b3f2e0c4", "turn_uuid": "t-1", "seq": 0, "role": "user", "ts": "2026-09-18T09:41:07Z", "harness": "myagent", "cwd": "/home/me/app", "blocks": [{"block_type": "text", "text": "why does the build fail on arm64?"}]}
+```
+
+This is [funes's format](https://github.com/huggingface/funes/blob/main/docs/funes-jsonl.md),
+so a converter written for funes works here too; a link to the folder it writes
+to is enough. `memor check-turns FILE` reports lines that cannot be read. Leave
+out agents memor already reads itself, or their sessions are stored twice.
+
+**Its MCP tools**: register the command `memor-retrieve-mcp`, with
+`MEMOR_HOOK_AGENT` set to the agent's name.
+
+**Support in `install-hook`, `install-mcp` and `doctor`**: publish a Python
+package with an `Agent` as an entry point in the group `memor.agents`. Each
+built-in agent is one such description, in `memor/agents/`. The proxy is the
+exception: which agents it can serve is still fixed inside memor.
 
 ### Hook install details
 
@@ -749,7 +806,8 @@ automatically.
 ```
 memor help                           Print the full manual
 memor install-hook                   Install hook + download model (interactive agent picker)
-  --agent claude|codex|copilot|kimi|goose   Choose agent directly
+  --agent claude|codex|copilot|kimi|goose|jcode   Choose agent directly
+memor uninstall-hook                 Remove the hook again (--all or --agent)
 memor install-proxy                  Install local proxy for token savings
   --agent claude|codex|goose|kimi|cursor|cline|opencode
 memor uninstall-proxy                Restore original agent config
@@ -786,7 +844,12 @@ memor daemon                         Auto-ingest + distill (Claude, Codex, Curso
 memor backfill                       One-shot ingest of past local agent sessions
   --rescan                           Re-read finished sessions too, to pick up
                                      ingest fixes; adds only what is missing
-memor doctor                         Is each wired agent still reading memory?
+memor sessions [SESSION]             List past sessions, or digest one
+  --find TEXT                        Exact wording to look for
+  --project, --agent, --since, --until, --limit   Narrow the list
+memor check-turns FILE               Check a session file written for ~/.memor/turns
+memor doctor                         Has each agent loaded memor, and is it still
+                                     reading memory? (--no-ask skips asking them)
                                      Names any that silently stopped, and hides
                                      hit rates that predate a behaviour change
 memor dashboard                      Web dashboard on localhost:8420
@@ -808,7 +871,8 @@ memor prune                          Retire harness noise and duplicates from th
 memor compact                        Rebuild vector index, reclaim wasted space
 memor scan                           Audit DB for leaked secrets
 memor scan --purge                   Redact secrets in place
-memor setup-model                    Download/retry the embedding model
+memor setup-model                    Download/retry the embedding model, and the
+                                     reranking model if its extra is installed
 memor ingest-cc <file>               Ingest a single transcript
 memor ingest-project <dir>           Bulk ingest a project directory
 memor docs watch <dir>               Keep a folder of notes ingested
@@ -851,12 +915,15 @@ memor/
 │   ├── kimi.py                   ~/.kimi-code/ and ~/.kimi/ wire.jsonl
 │   ├── documents.py              Markdown / text parsing
 │   ├── document_watch.py         Watched note folders (auto-ingested)
-│   └── sources.py                Registry used by daemon + backfill
+│   ├── turns.py                  ~/.memor/turns: sessions other programs write
+│   └── sources.py                Every source, for daemon + backfill
+│
+├── agents/                     One module per agent: sessions, hook, MCP, checks
+│   └── check.py                  Asks each agent whether memor is loaded
 │
 ├── hook_cli.py                 Hook entry point
-├── hook_server.py              Agent detect + response format
-│                                 (Claude, Cursor, Codex, Copilot, Kimi,
-│                                  Goose, jcode)
+├── hook_server.py              Recall for a prompt, and which agent sent it
+├── sessions.py                 List, search and digest past sessions
 │
 ├── proxy/                      Opt-in token-savings path (localhost:8421)
 │   ├── server.py                 Request routing + health
@@ -864,7 +931,7 @@ memor/
 │   ├── shim.py                   Fail-open wrapper around the pipeline
 │   ├── memory.py                 Recall injection on the proxy path
 │   ├── install.py                Wire agent config + backups
-│   └── mcp_retrieve.py           memor_recall, memor_get, memor_retrieve (read-only)
+│   └── mcp_retrieve.py           The four read-only MCP tools
 │
 ├── compress/                   Structure-preserving crushers
 │   ├── detect.py                 Content-type classifier + source guard
@@ -872,6 +939,7 @@ memor/
 │   └── diff.py, logs.py, search.py, json_crush.py, text.py
 │
 ├── retrieve/retriever.py       Hybrid dense + BM25 (RRF) + relevance gate
+├── retrieve/rerank.py          Cross-encoder for memor_recall (optional extra)
 ├── store/sqlite_store.py       SQLite + sqlite-vec + FTS5 + proxy_savings
 │
 ├── dashboard/                  FastAPI + static UI (savings, cross-tool, agents)
