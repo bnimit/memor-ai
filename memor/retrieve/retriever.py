@@ -282,9 +282,10 @@ class Retriever:
         self.memory_lane = memory_lane
         self.suppress_self_recall = suppress_self_recall
 
-    def query(self, text: str, scope: Scope) -> RetrievalTrace:
+    def query(self, text: str, scope: Scope, *, now: float | None = None) -> RetrievalTrace:
+        """``now`` ages memories as of another moment, to replay a past prompt."""
         t0 = time.perf_counter()
-        now = time.time()
+        now = time.time() if now is None else now
         qv = self.embedder.embed([text])[0]
         if self.use_keys:
             return self._query_keys(text, qv, scope, t0, now)

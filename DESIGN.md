@@ -100,7 +100,8 @@ components:
 **Creative North Star: "It already knew."**
 
 People install memor so they stop explaining the same thing twice. The page
-opens by saying how often that happened, then shows the moments themselves. The
+opens by saying how often a recall matched an agent's work, in words no stronger
+than the evidence, then shows the moments themselves. The
 measurements that support it are one page away, not in front of it.
 
 It should feel like good news from something quiet and dependable: a deep green
@@ -178,7 +179,7 @@ is working. Content runs to 1440px with 64px margins, in sections 64 to 72px
 apart. On Evidence and Agents a section gives three columns to its heading and
 nine to its evidence; a table that needs the room takes all twelve.
 
-- **Overview** reads: how often it helped, which times, what it saved after
+- **Overview** reads: how often recall matched, which times, what it saved after
   paying for memory, what it learned this week.
 - **At 1180px** headings move above their evidence.
 - **At 860px** the bar sticks, cards stack, tables fold, and touch targets are at

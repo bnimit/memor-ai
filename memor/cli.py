@@ -1390,6 +1390,49 @@ def recall_worth_cmd(
             typer.echo(line)
 
 
+@app.command("eval-recall")
+def eval_recall_cmd(
+    db: str = typer.Option(str(Path.home() / ".memor" / "memor.db")),
+    limit: int = typer.Option(0, help="Read only this many of the latest transcripts. 0 reads all."),
+    show: int = typer.Option(
+        0, "--examples", help="Also print this many cases to judge by eye. Shows your prompts."),
+    json_out: bool = typer.Option(False, "--json", help="Emit the figures as JSON."),
+):
+    """Measure from past sessions whether recalled memories reached the work.
+
+    Looks for details the agent could only have got from a memory (paths,
+    names, flags it had seen nowhere else) and counts how often it used them,
+    against memories that ranked next and were never delivered. Reads local
+    files only and calls no model. The default output holds figures, no text
+    from your sessions.
+    """
+    import json as _json
+
+    from memor.eval.recall_carry import examples, format_report, run
+    from memor.store.sqlite_store import read_dim
+
+    if not Path(db).exists():
+        typer.echo(f"No memory store at {db}", err=True)
+        raise typer.Exit(1)
+    embedder = _auto_embedder()
+
+    def progress(i, total):
+        if i % 25 == 0 or i == total:
+            typer.echo(f"  read {i:,} of {total:,} transcripts", err=True)
+
+    summary, trials = run(SqliteStore(db, dim=read_dim(db, embedder.dim)), embedder,
+                          limit=limit, progress=progress)
+    if json_out:
+        typer.echo(_json.dumps(summary, indent=2))
+        return
+    for line in format_report(summary):
+        typer.echo(line)
+    if show:
+        typer.echo("\nCases to judge by eye:")
+        for line in examples(trials, show) or ["  none found"]:
+            typer.echo(line)
+
+
 @app.command("prove-recall")
 def prove_recall_cmd(
     db: str = typer.Option(str(Path.home() / ".memor" / "memor.db"), "--db"),
