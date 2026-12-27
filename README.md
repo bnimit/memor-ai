@@ -779,6 +779,11 @@ Opens on whether memor is helping: how often an agent used something it already 
   The figure is an estimate, not an invoice: Bedrock, Vertex and Foundry price differently, most resends of a saved token are cache reads (shown as the lower bound), and on a subscription plan saved tokens are headroom, not a lower bill. Savings recorded before models were tracked carry none and are priced at the flat rate.
 - **Colours.** Evergreen by default; Daylight, a light version, is one click away in the footer
 
+<img src="docs/images/dashboard-evidence.png" alt="memor's Evidence page: service status, lifetime tokens saved with a dollar estimate, the share saved over the last 30 days, and savings building up day by day" width="900">
+
+<sub>The Evidence page, with example data. For what memor saved on real traffic, see
+[What the compression numbers actually are](#what-the-compression-numbers-actually-are).</sub>
+
 ---
 
 ## Local distillation (optional, no API key)

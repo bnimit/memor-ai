@@ -69,8 +69,8 @@ memor dashboard &                    # must be running
 scripts/refresh-readme-images.sh     # rebuilds all of docs/images/
 ```
 
-The dashboard shot is a real screenshot of a dashboard over sample data,
-because the page shows prompts, project names and memories in full. Never
+The dashboard shots are real screenshots of a dashboard over sample data,
+because the Overview shows prompts, project names and memories in full. Never
 commit one of your own store (the script says how to point it elsewhere). The
 terminal panels are SVGs rendered from real command output by
 `scripts/render_terminal_svg.py`. SVG rather than PNG because it stays sharp on
