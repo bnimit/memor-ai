@@ -678,8 +678,8 @@ A minimal page that draws every saving to scale, with an **Overview** plus per-a
   ```
 
   The figure is an estimate, not an invoice: Bedrock, Vertex and Foundry price differently, most resends of a saved token are cache reads (shown as the lower bound), and on a subscription plan saved tokens are headroom, not a lower bill. Savings recorded before models were tracked carry none and are priced at the flat rate.
-- **Agent pages.** Choose an agent in the left rail for that environment’s hit rate, latency, proxy savings %, recall volume chart, savings curve, and filtered recalls
-- **Proxy savings by agent.** Every agent routed through the proxy
+- **Agent pages.** Choose an agent in the left rail for that environment’s hit rate, latency, tokens saved, recall volume chart, savings curve, and filtered recalls
+- **Savings by agent.** Hook and proxy savings added together for each agent
 
 ---
 

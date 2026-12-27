@@ -34,6 +34,14 @@ found. The system is written down in `DESIGN.md`.
   responding.
 - The daily table unrolled every day ever recorded. It now shows eight rows and
   a button for the rest.
+- "Proxy savings by agent" and each agent's "Proxy saved" included hook
+  savings, because both paths write to one ledger. They are now labelled as the
+  two together.
+- New users were shown "Status: no_data". Each setup state now has its own
+  sentence and next step.
+- On phones, tables hid their deciding column off screen, and swiping on the
+  provenance graph trapped the page. Tables fold, and the graph has zoom buttons
+  and prints a node's text when it is tapped or reached with the arrow keys.
 - A stopped service was announced as "Getting Started". It now reads "Needs
   attention".
 

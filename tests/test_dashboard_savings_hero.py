@@ -150,7 +150,7 @@ def test_recent_activity_shows_no_staleness_note(tmp_path):
     today = date.today().isoformat()
     out = render(_payload(today, 50), tmp_path)
     assert "last saved" not in out["cum-saved-meta"]
-    assert "no proxied traffic" not in out["cum-saved-meta"]
+    assert "nothing saved" not in out["cum-saved-meta"]
 
 
 def test_a_stale_curve_says_when_it_last_moved(tmp_path):
@@ -166,7 +166,7 @@ def test_a_stale_curve_says_when_it_last_moved(tmp_path):
 def test_a_window_with_no_savings_says_so(tmp_path):
     out = render(_payload((date.today() - timedelta(days=3)).isoformat(), 0),
                  tmp_path)
-    assert "no proxied traffic in this window" in out["cum-saved-meta"]
+    assert "nothing saved in this window" in out["cum-saved-meta"]
 
 
 def test_yesterday_is_not_flagged_as_stale(tmp_path):

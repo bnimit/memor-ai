@@ -8,6 +8,8 @@ colors:
   field-dark: "#1f1f1f"
   track: "#d6d6d6"
   track-dark: "#454545"
+  node: "#8a8a8a"
+  node-dark: "#7a7a7a"
   rule: "#dedede"
   rule-dark: "#303030"
   ink: "#111111"
@@ -18,10 +20,8 @@ colors:
   ink-3-dark: "#999999"
   saved: "#00803f"
   saved-dark: "#35c778"
-  warn: "#8f5200"
-  warn-dark: "#f2b04e"
-  warn-mark: "#cc7700"
-  warn-mark-dark: "#f2a02e"
+  warn: "#cc7700"
+  warn-dark: "#f2a02e"
   warn-field: "#fff1d6"
   warn-field-dark: "#33260f"
   error: "#bf2a1c"
@@ -33,6 +33,11 @@ typography:
     fontWeight: 600
     lineHeight: 0.95
     letterSpacing: "-0.04em"
+  brand:
+    fontSize: "1.375rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.035em"
   title:
     fontSize: "2rem"
     fontWeight: 600
@@ -117,21 +122,26 @@ Neutral greys with no tint, so the one colour is unmistakable.
 
 - **Ground**: the page. **Field**: hover and pressed backgrounds.
 - **Track**: the part of a bar that was still sent. It is not a text colour.
+- **Node**: links and session chunks in the provenance graph, at least 3:1 on
+  the ground so the evidence can be seen.
 - **Ink, Ink 2, Ink 3**: text, supporting text, labels and notes. All three pass
   4.5:1 on the ground in both themes.
 
 ### State
 
-- **Warn** is for text, **Warn mark** for shapes, **Warn field** for the banner.
+- **Warn** is for marks that need attention, **Warn field** for the banner behind
+  ink text.
 - **Error** is for a server that is not responding and the lowest quality scores.
 
 ### Named Rules
 
-**The One Meaning Rule.** Green means memor did its job. It is never decoration,
-never a link colour, and never identifies an agent.
+**The One Meaning Rule.** Green means memor did its job. It is always a mark (a bar, a
+square, a dot), never the colour of words, and never identifies an agent.
 
 **The Shape Too Rule.** State is never colour alone: a filled square is running,
-a half square needs attention, a hollow square is off.
+a half square needs attention, a hollow square is off, and a
+dotted one is unknown because the server did not answer. A verdict is written in
+ink with its mark in front.
 
 ## Typography
 
@@ -174,8 +184,9 @@ The only circles are nodes in the provenance graph.
 ## Components
 
 - **Scale bar.** The signature. Saved in green, sent in grey, each at its true
-  share, with a 2px gap and both ends labelled. Full width and 56px high on the
-  overview, 16px high elsewhere.
+  share, with a 2px gap and both ends labelled. On the overview it is 56px high
+  with a 0 to 100% tick row; elsewhere it is 16px. With nothing measured it is an
+  empty frame, never a full grey bar.
 - **Meter row.** Name, bar, percentage, detail. Used for paths, agents and
   sources. A row with nothing measured shows a hairline, not an empty bar.
 - **Figure.** An ink line, a label, a number, a note.
@@ -183,7 +194,11 @@ The only circles are nodes in the provenance graph.
   running in from the page edge.
 - **Period switch.** Plain words; the chosen one is bold and underlined.
 - **Table.** Hairline rows, right-aligned tabular numbers, sort buttons in the
-  header. Long period tables show eight rows and a "Show all" button.
+  header. Long period tables show eight rows and a "Show all" button. On
+  phones a table keeps its name and deciding columns, and the rest fold into a
+  small line under the name.
+- **Provenance graph.** A label appears only where it crosses nothing. Choosing a
+  node by click, tap or arrow key prints its full text under the graph.
 - **Charts.** 2px lines with a 10% wash, columns up to 24px wide, hairline grid,
   round tick values, a tooltip on hover.
 - **Control.** Select or button, 36px high, 1px outline, square.
@@ -203,4 +218,4 @@ The only circles are nodes in the provenance graph.
 - **Don't** give agents their own colours. Their names identify them.
 - **Don't** add cards, shadows, gradients, pills or rounded corners.
 - **Don't** put a number in `--track` or `--rule`; neither is readable as text.
-- **Don't** blend hook and proxy savings into one rate.
+- **Don't** add hook and proxy savings together without saying so in the label.

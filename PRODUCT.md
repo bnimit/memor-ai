@@ -41,7 +41,8 @@ disk. It also reports what it cannot prove.
 - Local first: the page must not request anything from another host.
 - Read only, apart from the input price used to estimate dollars, which is kept
   in the browser.
-- Hook savings and proxy savings are reported separately and never blended.
+- Hook and proxy savings are measured differently. A rate followed over time
+  keeps them apart; anywhere they are added together, the label says so.
 - Terms: chunk (a piece of transcript), distilled memory, recall, hook path,
   proxy path, superseded (retired by a newer memory).
 

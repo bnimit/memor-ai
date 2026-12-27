@@ -25,13 +25,13 @@
     --field: #f3f3f3;
     --track: #d6d6d6;
     --rule: #dedede;
+    --node: #8a8a8a;
     --ink: #111111;
     --ink-2: #474747;
     --ink-3: #696969;
     --saved: #00803f;
     --saved-wash: rgba(0, 128, 63, 0.1);
-    --warn: #8f5200;
-    --warn-mark: #cc7700;
+    --warn: #cc7700;
     --warn-field: #fff1d6;
     --error: #bf2a1c;
 
@@ -58,13 +58,13 @@
       --field: #1f1f1f;
       --track: #454545;
       --rule: #303030;
+      --node: #7a7a7a;
       --ink: #f4f4f4;
       --ink-2: #c4c4c4;
       --ink-3: #999999;
       --saved: #35c778;
       --saved-wash: rgba(53, 199, 120, 0.14);
-      --warn: #f2b04e;
-      --warn-mark: #f2a02e;
+      --warn: #f2a02e;
       --warn-field: #33260f;
       --error: #ff8070;
     }
@@ -143,15 +143,17 @@
   }
   .led.on, .badge-ok::before, .key-saved::before { background: var(--saved); border-color: var(--saved); }
   .led.warn, .badge-extractive::before {
-    border-color: var(--warn-mark);
-    background: linear-gradient(135deg, var(--warn-mark) 50%, transparent 50%);
+    border-color: var(--warn);
+    background: linear-gradient(135deg, var(--warn) 50%, transparent 50%);
   }
+  .led.unknown { border-style: dotted; }
   .badge { white-space: nowrap; }
   .badge-global::before { display: none; }
   .badge-global { font-weight: 600; }
   .key-rest::before { background: var(--track); border-color: var(--track); }
+  .key-node::before { background: var(--node); border-color: var(--node); }
   .key-round::before { border-radius: 50%; }
-  .key-retired::before { border-color: var(--warn-mark); border-radius: 50%; }
+  .key-retired::before { border-color: var(--warn); border-radius: 50%; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--t-note); color: var(--ink-2); }
 
   /* ── Status line ───────────────────────────────────────── */
@@ -182,6 +184,9 @@
   #hero-rate-btn, #hero-rate-input {
     border-bottom: 1px solid var(--ink-3); line-height: 1.3; padding: 0 2px;
   }
+  /* A bigger target than the digit it holds. */
+  #hero-rate-btn { position: relative; min-width: 24px; text-align: center; }
+  #hero-rate-btn::after { content: ''; position: absolute; inset: -4px 0; }
   #hero-rate-btn:hover { border-bottom-color: var(--ink); background: var(--field); }
   #hero-rate-input {
     width: 4.5rem; background: var(--field); border-width: 0 0 1px; border-color: var(--ink); border-style: solid;
@@ -204,9 +209,19 @@
   .scale-bar { display: flex; gap: 2px; height: 56px; }
   .scale-bar i { display: block; min-width: 0; background: var(--track); transition: flex-grow 250ms var(--ease); }
   .scale-bar i:first-child { background: var(--saved); }
+  .scale-bar.none i { background: none; border: 1px solid var(--rule); }
+  .scale-bar.none ~ * { display: none; }
+  .scale-ticks {
+    display: flex; justify-content: space-between; margin-top: 4px;
+    font-size: var(--t-note); line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums;
+  }
+  .scale-ticks span { width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; }
+  .scale-ticks span::before { content: ''; width: 1px; height: 6px; background: var(--ink-3); flex: none; }
+  .scale-ticks span:first-child { align-items: flex-start; }
+  .scale-ticks span:last-child { align-items: flex-end; }
   .scale-ends { margin-top: 8px; font-variant-numeric: tabular-nums; }
   .scale-ends > :last-child { color: var(--ink-2); }
-  .scale.slim { margin: 16px 0 20px; max-width: 760px; }
+  .scale.slim { margin: 16px 0 20px; }
   .scale.slim .scale-bar { height: 16px; }
 
   .meter {
@@ -244,8 +259,19 @@
   .verdict { font-size: var(--t-figure); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
   .chart-big.verdict { margin-bottom: 8px; }
   .rw-verdict-null { color: var(--ink-2); }
-  .rw-verdict-good, .pos { color: var(--saved); }
-  .rw-verdict-bad { color: var(--warn); }
+  /* A verdict is said in ink. The colour is the mark in front of it. */
+  .rw-verdict-good::before, .rw-verdict-bad::before, span.pos::before,
+  .rw-cell.pos .v::before, .rw-cell.neg .v::before {
+    content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+    border: 1.5px solid var(--saved); background: var(--saved);
+  }
+  .verdict.rw-verdict-good::before, .verdict.rw-verdict-bad::before {
+    width: 14px; height: 14px; margin-right: 12px; vertical-align: 0.06em;
+  }
+  .rw-verdict-bad::before, .rw-cell.neg .v::before {
+    border-color: var(--warn);
+    background: linear-gradient(135deg, var(--warn) 50%, transparent 50%);
+  }
   .rw-detail { max-width: 78ch; }
   .rw-detail + .rw-detail { margin-top: 6px; }
   .rw-strata { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px var(--gap); margin-top: 20px; }
@@ -253,7 +279,6 @@
   .rw-cell { border-top: 1px solid var(--ink); padding-top: 6px; }
   .rw-cell .k { display: block; font-size: var(--t-note); color: var(--ink-3); }
   .rw-cell .v { font-size: var(--t-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .rw-cell.neg .v { color: var(--warn); }
   .rw-cell.na .v { color: var(--ink-3); font-weight: 400; }
   .rw-cell .b { display: block; height: 8px; margin-top: 4px; background: var(--ink); }
 
@@ -279,7 +304,7 @@
     font-size: var(--t-note); line-height: 1.45; white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px calc(var(--gap) * 2); }
+  .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px var(--gap); }
 
   /* ── Segmented period switch ───────────────────────────── */
   .seg { display: inline-flex; gap: 16px; }
@@ -304,9 +329,10 @@
   td.dim, .dim { color: var(--ink-3); }
   td.strong { font-weight: 600; }
   td .bar { display: block; height: 4px; margin-top: 5px; background: var(--saved); }
+  .cell-sub { display: none; }
   .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
   .nowrap { white-space: nowrap; }
-  .sort { display: inline-flex; align-items: flex-end; gap: 4px; min-height: 24px; color: inherit; }
+  .sort { display: inline-flex; align-items: flex-end; gap: 4px; min-height: 24px; color: inherit; vertical-align: bottom; line-height: inherit; }
   th.num .sort { flex-direction: row-reverse; }
   .sort:hover, th[aria-sort] .sort { color: var(--ink); }
   th[aria-sort] .sort { font-weight: 600; }
@@ -322,7 +348,7 @@
   .filter-pill button { margin-left: 10px; font-weight: 600; text-decoration: underline; min-height: 28px; }
   .quality-bar { height: 8px; min-width: 72px; background: var(--track); margin-top: 6px; }
   .quality-fill { height: 100%; background: var(--saved); }
-  .quality-fill-warn { background: var(--warn-mark); }
+  .quality-fill-warn { background: var(--warn); }
   .quality-fill-error { background: var(--error); }
   .empty-state { color: var(--ink-2); padding: 20px 0; max-width: 70ch; }
   .chart-canvas:has(.empty-state) { height: auto; }
@@ -331,8 +357,10 @@
   .show-all-btn { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; min-height: 32px; }
   .show-all-btn:hover { text-decoration-thickness: 2px; }
 
-  .savings-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); display: grid; gap: 56px calc(var(--gap) * 2); margin-top: 72px; align-items: start; }
+  .savings-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); display: grid; gap: 56px var(--gap); margin-top: 72px; align-items: start; }
   .savings-breakdown > div { min-width: 0; }
+  /* The right half starts on column seven; the left gives up the extra air. */
+  .savings-breakdown > div:first-child, .chart-pair > div:first-child { padding-right: var(--gap); }
 
   /* ── Desk + provenance ─────────────────────────────────── */
   .desk-health { display: none; margin-top: 16px; }
@@ -348,14 +376,17 @@
   button.control:active { background: var(--field); }
   #prov-graph {
     display: block; width: 100%; height: 76vh; min-height: 520px;
-    border: 1px solid var(--rule); cursor: grab; touch-action: none;
+    border: 1px solid var(--rule); cursor: grab; touch-action: pan-y;
   }
+  #prov-detail { min-height: 3em; margin-top: 14px; max-width: 78ch; }
+  #prov-detail .dim { display: block; font-size: var(--t-data); }
 
   /* ── Narrower screens change structure, not type ───────── */
   @media (max-width: 1180px) {
     :root { --edge: 28px; }
     .row > header, .row > .body, .savings-hero-main, .savings-hero-facts { grid-column: 1 / -1; }
     .savings-breakdown { grid-template-columns: minmax(0, 1fr); }
+    .savings-breakdown > div:first-child { padding-right: 0; }
     .status-row > .status-agents { grid-column: 1 / -1; }
     .status-row > div { grid-column: span 3; }
   }
@@ -385,12 +416,21 @@
     .status-row > div { grid-column: span 4; }
     .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .chart-pair { grid-template-columns: minmax(0, 1fr); }
+    .chart-pair > div:first-child { padding-right: 0; }
     .row, .savings-breakdown { margin-top: 56px; }
     .meter { grid-template-columns: minmax(0, 1fr) auto; }
     .meter .bar { grid-column: 1 / -1; grid-row: 2; }
     .meter .sub { grid-column: 1 / -1; }
     .seg button, .show-all-btn, .text-btn, .filter-pill button { min-height: 44px; }
     .control { height: 44px; }
+    /* Tables keep the column that decides and fold the rest under the name. */
+    .fold { display: none; }
+    .cell-sub { display: block; font-weight: 400; font-size: var(--t-note); color: var(--ink-3); white-space: normal; }
+    td.main { width: 100%; max-width: 0; }
+    td.main > .clip, td.main > .row-btn { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    th, td { padding-right: 0; padding-left: 14px; }
+    th:first-child, td:first-child, .main { padding-left: 0; }
+    #hero-rate-btn::after { inset: -14px -10px; }
     #prov-graph { min-height: 420px; height: 64vh; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -415,6 +455,10 @@
 </div>
 
 <main class="container">
+  <div id="down-banner" class="banner" role="alert">
+    <strong>Server not responding</strong>
+    <p>Any figures below are the last ones read. Run <code>memor service restart</code>, or <code>memor dashboard</code> if you start it by hand.</p>
+  </div>
   <div id="banner" class="banner" role="alert">
     <strong id="banner-title">Getting started</strong>
     <p id="banner-msg">No data yet. Run <code>memor service install</code> to start the daemon.</p>
@@ -437,6 +481,8 @@
         <option value="90">90 memories, dense</option>
         <option value="200">200 memories, everything</option>
       </select>
+      <button id="prov-in" type="button" class="control">Zoom in</button>
+      <button id="prov-out" type="button" class="control">Zoom out</button>
       <button id="prov-reset" type="button" class="control">Reset view</button>
       <span class="note" id="prov-summary"></span>
     </div>
@@ -446,13 +492,14 @@
         <h2>Lineage</h2>
         <div class="legend">
           <span class="key key-saved key-round">Distilled memory</span>
-          <span class="key key-rest key-round">Session chunk</span>
+          <span class="key key-node key-round">Session chunk</span>
           <span class="key key-retired">Retired (superseded)</span>
         </div>
       </header>
       <div class="body">
-        <svg id="prov-graph" role="img" aria-label="Graph linking each memory to the session chunks it was distilled from"></svg>
-        <p class="note after">Scroll to zoom, drag to pan, hover a node for its full text.</p>
+        <svg id="prov-graph" tabindex="0" role="application" aria-describedby="prov-help" aria-label="Graph linking each memory to the session chunks it was distilled from"></svg>
+        <p class="note after" id="prov-help">Choose a node to read it below, or press the arrow keys to step through them. Drag to pan, scroll or use the buttons to zoom.</p>
+        <p id="prov-detail" aria-live="polite"></p>
       </div>
     </section>
   </div>
@@ -506,7 +553,8 @@
           <h2>Last 30 days, to scale</h2>
           <div id="hero-subtitle">–</div>
         </div>
-        <div class="scale-bar" id="hero-scale" role="img" aria-label="No savings measured yet"><i style="flex-grow:0"></i><i style="flex-grow:1"></i></div>
+        <div class="scale-bar none" id="hero-scale" role="img" aria-label="No savings measured yet"><i hidden></i><i style="flex-grow:1"></i></div>
+        <div class="scale-ticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
         <div class="scale-ends"><span class="key key-saved" id="hero-scale-saved">–</span><span class="key key-rest" id="hero-scale-sent">–</span></div>
       </div>
     </section>
@@ -514,7 +562,7 @@
     <section class="row wide">
       <header class="section-head">
         <h2>Cumulative</h2>
-        <div class="note" id="cum-saved-meta">Last 30d · all proxied agents</div>
+        <div class="note" id="cum-saved-meta">Last 30d · all agents, hook + proxy</div>
       </header>
       <div class="body chart-canvas tall" id="savings-equity"></div>
     </section>
@@ -555,9 +603,9 @@
               <tr>
                 <th>Model</th>
                 <th class="num">Tokens saved</th>
-                <th class="num" title="List input price per million tokens">Rate / 1M</th>
+                <th class="num fold" title="List input price per million tokens">Rate / 1M</th>
                 <th class="num">≈ $ saved</th>
-                <th class="num" title="The same tokens priced as prompt-cache reads">As cache reads</th>
+                <th class="num fold" title="The same tokens priced as prompt-cache reads">As cache reads</th>
               </tr>
             </thead>
             <tbody id="sb-models"></tbody>
@@ -610,10 +658,10 @@
             <thead>
               <tr>
                 <th>Period</th>
-                <th class="num">Hook saved</th>
-                <th class="num">Hook rate</th>
-                <th class="num">Proxy saved</th>
-                <th class="num">Proxy rate</th>
+                <th class="num fold">Hook saved</th>
+                <th class="num fold">Hook rate</th>
+                <th class="num fold">Proxy saved</th>
+                <th class="num fold">Proxy rate</th>
                 <th class="num">Total saved</th>
               </tr>
             </thead>
@@ -626,8 +674,8 @@
 
     <section class="row" id="proxy-savings-section" style="display:none;">
       <header>
-        <h2>Proxy savings by agent</h2>
-        <p class="note">Across every proxied agent</p>
+        <h2>Savings by agent</h2>
+        <p class="note">Last 30 days, hook and proxy added together</p>
       </header>
       <div class="body" id="proxy-savings-grid"></div>
     </section>
@@ -715,8 +763,8 @@
         <table>
           <thead>
             <tr>
-              <th>Memory</th><th>Project</th><th>Type</th><th class="num">Recalls</th>
-              <th class="num">Used</th><th class="num">Rejected</th><th class="num">Score</th><th><span hidden>Score bar</span></th>
+              <th>Memory</th><th class="fold">Project</th><th class="fold">Type</th><th class="num fold">Recalls</th>
+              <th class="num fold">Used</th><th class="num fold">Rejected</th><th class="num">Score</th><th><span hidden>Score bar</span></th>
             </tr>
           </thead>
           <tbody id="quality-body"></tbody>
@@ -740,10 +788,10 @@
               <tr>
                 <th>Read by</th>
                 <th>Written by</th>
-                <th class="num">Used</th>
-                <th class="num">Judged</th>
+                <th class="num fold">Used</th>
+                <th class="num fold">Judged</th>
                 <th class="num">Use rate</th>
-                <th class="num">Awaiting verdict</th>
+                <th class="num fold">Awaiting verdict</th>
               </tr>
             </thead>
             <tbody id="cross-tool-body"></tbody>
@@ -756,7 +804,7 @@
             <thead>
               <tr>
                 <th>Project</th>
-                <th>Agents active</th>
+                <th class="fold">Agents active</th>
                 <th class="num">Cross-tool</th>
                 <th class="num">Same-tool</th>
               </tr>
@@ -784,10 +832,10 @@
               <th class="sortable" data-col="project" data-type="str"><button type="button" class="sort"><span>Project</span></button></th>
               <th class="sortable num" data-col="artifacts" data-type="num"><button type="button" class="sort"><span id="th-col1">Chunks</span></button></th>
               <th class="sortable num" data-col="memories" data-type="num"><button type="button" class="sort"><span id="th-col2">Memories</span></button></th>
-              <th class="sortable num" data-col="total_tokens" data-type="num"><button type="button" class="sort"><span id="th-col3">Tokens</span></button></th>
+              <th class="sortable num fold" data-col="total_tokens" data-type="num"><button type="button" class="sort"><span id="th-col3">Tokens</span></button></th>
               <th class="num" id="th-col4">Status</th>
-              <th class="num" id="th-col5"></th>
-              <th class="num" id="th-col6"></th>
+              <th class="num fold" id="th-col5"></th>
+              <th class="num fold" id="th-col6"></th>
             </tr>
           </thead>
           <tbody id="projects-body" class="projects-body"></tbody>
@@ -804,8 +852,8 @@
         <table>
           <thead>
             <tr>
-              <th>Time</th><th>Agent</th><th>Project</th><th>Query</th>
-              <th class="num">Hits</th><th class="num">Score</th><th class="num">Tokens</th><th class="num">Latency</th><th>Status</th>
+              <th class="fold">Time</th><th class="fold">Agent</th><th class="fold">Project</th><th class="main">Query</th>
+              <th class="num fold">Hits</th><th class="num fold">Score</th><th class="num fold">Tokens</th><th class="num fold">Latency</th><th>Status</th>
             </tr>
           </thead>
           <tbody id="recalls-body"></tbody>
@@ -841,9 +889,9 @@
           <div class="fig-sub">recall pipeline</div>
         </div>
         <div class="fig">
-          <div class="fig-label">Proxy saved</div>
+          <div class="fig-label">Tokens saved</div>
           <div class="fig-value" id="ap-saved-pct">–</div>
-          <div class="fig-sub" id="ap-saved-sub">no proxy data</div>
+          <div class="fig-sub" id="ap-saved-sub">none measured</div>
         </div>
       </div>
     </section>
@@ -906,8 +954,8 @@
         <table>
           <thead>
             <tr>
-              <th>Time</th><th>Project</th><th>Query</th>
-              <th class="num">Hits</th><th class="num">Score</th><th class="num">Tokens</th><th class="num">Latency</th><th>Status</th>
+              <th class="fold">Time</th><th class="fold">Project</th><th class="main">Query</th>
+              <th class="num fold">Hits</th><th class="num fold">Score</th><th class="num fold">Tokens</th><th class="num fold">Latency</th><th>Status</th>
             </tr>
           </thead>
           <tbody id="ap-recalls-body"></tbody>
@@ -1116,6 +1164,9 @@
     return e;
   }
 
+  // On a phone the folded columns are read here, under the row's name.
+  function cellSub(text) { return '<span class="cell-sub">' + esc(text) + '</span>'; }
+
   function esc(s) {
     if (s == null) return '';
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -1144,8 +1195,15 @@
     var out = document.getElementById('last-updated');
     out.classList.toggle('down', SERVER_DOWN);
     document.getElementById('updated-label').hidden = SERVER_DOWN;
-    if (SERVER_DOWN) out.textContent = 'Server not responding';
-    else out.textContent = new Date().toLocaleTimeString();
+    document.getElementById('down-banner').style.display = SERVER_DOWN ? 'flex' : 'none';
+    if (SERVER_DOWN) {
+      out.textContent = 'Server not responding';
+      // "Off" would be a claim nobody can check from here.
+      ['proxy', 'hook', 'daemon'].forEach(function(name) {
+        document.getElementById('led-' + name).className = 'led unknown';
+        document.getElementById('status-' + name).textContent = 'Unknown';
+      });
+    } else out.textContent = new Date().toLocaleTimeString();
   }
 
   /* ── To scale ──────────────────────────────────────────── */
@@ -1156,6 +1214,8 @@
     parts[0].style.flexGrow = total > 0 ? saved / total : 0;
     parts[1].style.flexGrow = total > 0 ? sent / total : 1;
     parts[0].hidden = !(saved > 0);
+    // Nothing measured is an empty frame, never a bar that reads "all sent".
+    bar.classList.toggle('none', !(total > 0));
     bar.setAttribute('aria-label', total > 0
       ? fmt(saved) + ' tokens saved, ' + fmt(sent) + ' sent'
       : 'No savings measured yet');
@@ -1595,12 +1655,8 @@
     svg.__resetView = function() { svg.__zoom = { k: 1, x: 0, y: 0 }; applyTransform(); };
     if (!svg.__zoomBound) {
       svg.__zoomBound = true;
-      svg.addEventListener('wheel', function(ev) {
-        ev.preventDefault();
+      var zoomAt = function(mx, my, factor) {
         var zoom = svg.__zoom;
-        var rect = svg.getBoundingClientRect();
-        var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
-        var factor = Math.exp(-ev.deltaY * 0.0016);
         var next = Math.max(0.35, Math.min(6, zoom.k * factor));
         // Keep the point under the cursor fixed, so zooming targets what you
         // are looking at rather than the centre of the canvas.
@@ -1608,7 +1664,35 @@
         zoom.y = my - (my - zoom.y) * (next / zoom.k);
         zoom.k = next;
         applyTransform();
+      };
+      svg.addEventListener('wheel', function(ev) {
+        ev.preventDefault();
+        var rect = svg.getBoundingClientRect();
+        zoomAt(ev.clientX - rect.left, ev.clientY - rect.top, Math.exp(-ev.deltaY * 0.0016));
       }, { passive: false });
+      [['prov-in', 1.5], ['prov-out', 1 / 1.5]].forEach(function(b) {
+        document.getElementById(b[0]).addEventListener('click', function() {
+          zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, b[1]);
+        });
+      });
+      // The nearest node wins, so a 4px dot is still easy to hit with a thumb.
+      var pickAt = function(ev) {
+        var rect = svg.getBoundingClientRect(), zoom = svg.__zoom;
+        var px = ev.clientX - rect.left, py = ev.clientY - rect.top, best = -1, bestD = 22;
+        svg.__nodes.forEach(function(n, i) {
+          var d = Math.hypot(n.x * zoom.k + zoom.x - px, n.y * zoom.k + zoom.y - py);
+          if (d < bestD) { bestD = d; best = i; }
+        });
+        svg.__pick(best);
+      };
+      svg.addEventListener('keydown', function(ev) {
+        var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+        var count = svg.__nodes.length;
+        if (ev.key === 'Escape') { svg.__pick(-1); return; }
+        if (!step || !count) return;
+        ev.preventDefault();
+        svg.__pick(((svg.__picked < 0 && step < 0 ? 0 : svg.__picked) + step + count) % count);
+      });
       var drag = null;
       svg.addEventListener('pointerdown', function(ev) {
         drag = { x: ev.clientX, y: ev.clientY, ox: svg.__zoom.x, oy: svg.__zoom.y };
@@ -1622,10 +1706,28 @@
         applyTransform();
       });
       ['pointerup', 'pointercancel'].forEach(function(e) {
-        svg.addEventListener(e, function() { drag = null; svg.style.cursor = 'grab'; });
+        svg.addEventListener(e, function(ev) {
+          if (e === 'pointerup' && drag && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 5) pickAt(ev);
+          drag = null; svg.style.cursor = 'grab'; });
       });
     }
     applyTransform();
+
+    // Memories first, so stepping through with the keyboard reads the
+    // distilled facts before the raw chunks behind them.
+    svg.__nodes = layout.nodes.slice().sort(function(a, b) {
+      return (b.kind === 'memory') - (a.kind === 'memory');
+    });
+    var ring = document.createElementNS(NS, 'circle');
+    svg.__pick = function(i) {
+      svg.__picked = i;
+      var n = svg.__nodes[i], out = document.getElementById('prov-detail');
+      ring.setAttribute('visibility', n ? 'visible' : 'hidden');
+      if (!n) { out.textContent = ''; return; }
+      ring.setAttribute('cx', n.x); ring.setAttribute('cy', n.y); ring.setAttribute('r', n.r + 5);
+      out.innerHTML = '<span class="dim">' + nodeKind(n) + '</span>' + esc(n.preview || n.label || '');
+    };
+    svg.__pick(-1);
 
     if (!layout.nodes.length) {
       var t = document.createElementNS(NS, 'text');
@@ -1637,8 +1739,13 @@
       return;
     }
 
+    function nodeKind(n) {
+      return (n.kind === 'memory' ? (n.active ? 'Memory' : 'Memory, superseded') : 'Session chunk')
+        + ' · ' + (n.tokens || 0) + ' tokens';
+    }
+
     function colour(n) {
-      if (n.kind !== 'memory') return 'var(--track)';
+      if (n.kind !== 'memory') return 'var(--node)';
       return n.active ? 'var(--saved)' : 'var(--ground)';
     }
 
@@ -1653,8 +1760,8 @@
       var cx = mx - (dy / norm) * bow, cy = my + (dx / norm) * bow;
       path.setAttribute('d', 'M' + e.x1 + ',' + e.y1 + ' Q' + cx + ',' + cy + ' ' + e.x2 + ',' + e.y2);
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', e.type === 'supersedes' ? 'var(--warn-mark)' : 'var(--track)');
-      path.setAttribute('stroke-width', e.type === 'supersedes' ? '1.5' : '1');
+      path.setAttribute('stroke', e.type === 'supersedes' ? 'var(--warn)' : 'var(--node)');
+      path.setAttribute('stroke-width', e.type === 'supersedes' ? '1.5' : '0.75');
       if (e.type === 'supersedes') path.setAttribute('stroke-dasharray', '4 3');
       view.appendChild(path);
     });
@@ -1668,39 +1775,55 @@
       // A ring in the ground colour keeps touching nodes apart; a retired
       // memory is hollow, so its state does not rest on colour alone.
       var retired = n.kind === 'memory' && !n.active;
-      c.setAttribute('stroke', retired ? 'var(--warn-mark)' : 'var(--ground)');
+      c.setAttribute('stroke', retired ? 'var(--warn)' : 'var(--ground)');
       c.setAttribute('stroke-width', '2');
       var title = document.createElementNS(NS, 'title');
-      title.textContent = (n.kind === 'memory'
-        ? (n.active ? 'memory' : 'memory (superseded)') : 'session chunk')
-        + ' · ' + (n.tokens || 0) + ' tokens\n\n' + (n.preview || '');
+      title.textContent = nodeKind(n) + '\n\n' + (n.preview || '');
       c.appendChild(title);
       g.appendChild(c);
 
-      if (n.showLabel && n.label) {
-        // Halo behind the text so a label crossing a link stays readable.
-        [true, false].forEach(function(isHalo) {
-          var label = document.createElementNS(NS, 'text');
-          // Near the right edge the label reads back into the frame.
-          var flip = n.x > width - 170;
-          label.setAttribute('x', flip ? n.x - n.r - 6 : n.x + n.r + 6);
-          if (flip) label.setAttribute('text-anchor', 'end');
-          label.setAttribute('y', n.y + 3.5);
-          label.setAttribute('font-size', '12');
-          if (isHalo) {
-            label.setAttribute('stroke', 'var(--ground)');
-            label.setAttribute('stroke-width', '3.5');
-            label.setAttribute('stroke-linejoin', 'round');
-            label.setAttribute('fill', 'none');
-          } else {
-            label.setAttribute('fill', n.kind === 'memory' ? 'var(--ink)' : 'var(--ink-3)');
-          }
-          label.textContent = n.label;
-          g.appendChild(label);
-        });
-      }
-
       view.appendChild(g);
+    });
+
+    ring.setAttribute('fill', 'none');
+    ring.setAttribute('stroke', 'var(--ink)');
+    ring.setAttribute('stroke-width', '2');
+    view.appendChild(ring);
+
+    // Labels go on last, above every node, and only where there is room: a
+    // label that would cross another, or cover a node, is tried on the other
+    // side and then left out. The node still says it all when chosen.
+    var placed = [];
+    function blocked(box, own) {
+      return box.x0 < 4 || box.x1 > width - 4 || placed.some(function(p) {
+        return box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0;
+      }) || layout.nodes.some(function(n) {
+        return n !== own && n.x + n.r > box.x0 && n.x - n.r < box.x1
+          && n.y + n.r > box.y0 && n.y - n.r < box.y1;
+      });
+    }
+    svg.__nodes.forEach(function(n) {
+      if (!n.showLabel || !n.label) return;
+      var label = document.createElementNS(NS, 'text');
+      label.setAttribute('y', n.y + 3.5);
+      label.setAttribute('font-size', '12');
+      label.setAttribute('fill', n.kind === 'memory' ? 'var(--ink)' : 'var(--ink-3)');
+      // A halo keeps a label readable where it crosses a link.
+      label.setAttribute('stroke', 'var(--ground)');
+      label.setAttribute('stroke-width', '3.5');
+      label.setAttribute('stroke-linejoin', 'round');
+      label.setAttribute('paint-order', 'stroke');
+      label.textContent = n.label;
+      view.appendChild(label);
+      var w = label.getComputedTextLength(), off = n.r + 6;
+      var fits = [n.x + off, n.x - off - w].some(function(x) {
+        var box = { x0: x - 3, x1: x + w + 3, y0: n.y - 9, y1: n.y + 9 };
+        if (blocked(box, n)) return false;
+        label.setAttribute('x', x);
+        placed.push(box);
+        return true;
+      });
+      if (!fits) view.removeChild(label);
     });
   }
 
@@ -1772,6 +1895,7 @@
   function setLed(id, on) {
     var led = document.getElementById(id);
     if (!led) return;
+    led.classList.remove('unknown');
     led.classList.toggle('on', !!on);
   }
 
@@ -1918,10 +2042,10 @@
     if (subEl) {
       if (realized && realized.tokens_before > 0) {
         subEl.textContent =
-          (realized.saved_pct != null ? realized.saved_pct : '–') + '% last 30d · ' +
+          (realized.saved_pct != null ? realized.saved_pct : '–') + '% last 30d, hook + proxy · ' +
           fmt(realized.tokens_before) + ' → ' + fmt(realized.tokens_after);
       } else {
-        subEl.textContent = '— last 30d · measuring';
+        subEl.textContent = 'Measuring';
       }
     }
 
@@ -1963,9 +2087,9 @@
       for (var i = series.length - 1; i >= 0; i--) {
         if ((series[i].tokens_saved || 0) > 0) { lastActive = series[i].day; break; }
       }
-      var base = 'Last 30d · all proxied agents';
+      var base = 'Last 30d · all agents, hook + proxy';
       if (!lastActive) {
-        metaEl.textContent = base + ' · no proxied traffic in this window';
+        metaEl.textContent = base + ' · nothing saved in this window';
       } else {
         var ageDays = Math.floor(
           (Date.now() - new Date(lastActive + 'T00:00:00').getTime()) / 86400000);
@@ -2090,13 +2214,15 @@
       var tr = el('tr');
       tr.innerHTML = '<td class="model' + (m.model ? '' : ' dim') + '">'
           + esc(m.model || 'not recorded')
-          + '<span class="bar" style="width:' + (m.tokens_saved / topModel * 100) + '%"></span></td>'
+          + '<span class="bar" style="width:' + (m.tokens_saved / topModel * 100) + '%"></span>'
+          + cellSub((p ? '$' + p.input_per_m : '$' + rate + ' flat') + ' / 1M'
+              + (p ? ', ' + fmtUsd(m.usd_floor) + ' as cache reads' : '')) + '</td>'
         + '<td class="num">' + fmt(m.tokens_saved) + '</td>'
-        + '<td class="num' + (p ? '' : ' dim') + '">'
+        + '<td class="num fold' + (p ? '' : ' dim') + '">'
           + (p ? '$' + p.input_per_m + (p.source === 'config' ? ' (yours)' : '')
                : '$' + rate + ' flat') + '</td>'
         + '<td class="num' + (p ? '' : ' dim') + '">' + fmtUsd(usd) + '</td>'
-        + '<td class="num dim">' + (p ? fmtUsd(m.usd_floor) : '–') + '</td>';
+        + '<td class="num fold dim">' + (p ? fmtUsd(m.usd_floor) : '–') + '</td>';
       models.appendChild(tr);
     });
     document.getElementById('sb-note').textContent = v.note || '';
@@ -2240,11 +2366,12 @@
       tr.innerHTML =
         '<td>' + esc(p.reader) + '</td>' +
         '<td>' + esc(p.writer) +
-          (p.cross_tool ? ' <strong>· cross</strong>' : '') + '</td>' +
-        '<td class="num">' + fmt(p.used || 0) + '</td>' +
-        '<td class="num">' + fmt(p.judged || 0) + '</td>' +
+          (p.cross_tool ? ' <strong>· cross</strong>' : '') +
+          cellSub(fmt(p.used || 0) + ' of ' + fmt(p.judged || 0) + ' used, ' + fmt(p.pending || 0) + ' waiting') + '</td>' +
+        '<td class="num fold">' + fmt(p.used || 0) + '</td>' +
+        '<td class="num fold">' + fmt(p.judged || 0) + '</td>' +
         '<td class="num">' + (graded ? p.use_rate + '%' : '—') + '</td>' +
-        '<td class="num dim">' + fmt(p.pending || 0) + '</td>';
+        '<td class="num fold dim">' + fmt(p.pending || 0) + '</td>';
       body.appendChild(tr);
     });
 
@@ -2262,8 +2389,8 @@
     projects.slice(0, 12).forEach(function(p) {
       var tr = el('tr');
       tr.innerHTML =
-        '<td>' + esc(p.project) + '</td>' +
-        '<td' + (p.shared ? '' : ' class="dim"') + '>' +
+        '<td>' + esc(p.project) + cellSub((p.agents || []).join(', ')) + '</td>' +
+        '<td class="fold' + (p.shared ? '' : ' dim') + '">' +
           esc((p.agents || []).join(', ')) + '</td>' +
         '<td class="num">' + (p.cross_tool ? fmt(p.cross_tool) : '—') + '</td>' +
         '<td class="num dim">' + fmt(p.same_tool || 0) + '</td>';
@@ -2321,11 +2448,13 @@
       var hRate = h.tokens_before ? h.pct_saved + '%' : '–';
       var pRate = p.tokens_before ? p.pct_saved + '%' : '–';
       tr.innerHTML =
-        '<td class="nowrap">' + esc(r.bucket) + '</td>' +
-        '<td class="num">' + fmt(h.tokens_saved || 0) + '</td>' +
-        '<td class="num">' + hRate + '</td>' +
-        '<td class="num">' + fmt(p.tokens_saved || 0) + '</td>' +
-        '<td class="num">' + pRate + '</td>' +
+        '<td class="nowrap">' + esc(r.bucket) +
+          cellSub('Hook ' + fmt(h.tokens_saved || 0) + ' (' + hRate + '), proxy ' +
+                  fmt(p.tokens_saved || 0) + ' (' + pRate + ')') + '</td>' +
+        '<td class="num fold">' + fmt(h.tokens_saved || 0) + '</td>' +
+        '<td class="num fold">' + hRate + '</td>' +
+        '<td class="num fold">' + fmt(p.tokens_saved || 0) + '</td>' +
+        '<td class="num fold">' + pRate + '</td>' +
         '<td class="num strong">' + fmt(total) + '</td>';
       body.appendChild(tr);
     });
@@ -2426,12 +2555,14 @@
         ? '<strong>' + neg + '</strong>' : '<span class="dim">0</span>';
       var tr = el('tr', {});
       tr.innerHTML =
-        '<td class="truncate" title="' + esc(row.preview) + '">' + esc(row.preview) + '</td>' +
-        '<td>' + projLabel + '</td>' +
-        '<td class="dim">' + esc(row.mem_type || row.kind) + '</td>' +
-        '<td class="num">' + (row.recall_count || 0) + '</td>' +
-        '<td class="num">' + (row.use_count || 0) + '</td>' +
-        '<td class="num">' + negHtml + '</td>' +
+        '<td class="truncate main" title="' + esc(row.preview) + '"><span class="clip">' + esc(row.preview) + '</span>' +
+          cellSub((row.project === '_global' ? 'Global' : row.project) + ' · ' + (row.mem_type || row.kind) + ' · ' +
+                  (row.recall_count || 0) + ' recalls, ' + (row.use_count || 0) + ' used, ' + neg + ' rejected') + '</td>' +
+        '<td class="fold">' + projLabel + '</td>' +
+        '<td class="fold dim">' + esc(row.mem_type || row.kind) + '</td>' +
+        '<td class="num fold">' + (row.recall_count || 0) + '</td>' +
+        '<td class="num fold">' + (row.use_count || 0) + '</td>' +
+        '<td class="num fold">' + negHtml + '</td>' +
         '<td class="num">' + fmtScore(score) + '</td>' +
         '<td><div class="quality-bar"><div class="quality-fill ' + barClass + '" style="width:' + barWidth + '%;"></div></div></td>';
       tbody.appendChild(tr);
@@ -2474,23 +2605,25 @@
       if (projectFilter === row.project) tr.classList.add('selected');
       var isGlobal = row.project === '_global';
       var projCell = isGlobal
-        ? '<td><button type="button" class="row-btn badge badge-global">Global</button></td>'
-        : '<td title="' + esc(row.project) + '"><button type="button" class="row-btn truncate">' + esc(row.project) + '</button></td>';
+        ? '<td class="main"><button type="button" class="row-btn badge badge-global">Global</button></td>'
+        : '<td class="main" title="' + esc(row.project) + '"><button type="button" class="row-btn truncate">' + esc(row.project) + '</button>'
+          + (isRecallMode ? cellSub(fmtScore(row.avg_score) + ' avg score · ' + (row.no_hits_count || 0) + ' no hits · '
+              + (row.extractive_count || 0) + ' not distilled') : '') + '</td>';
       if (isRecallMode) {
         tr.innerHTML = projCell +
           '<td class="num">' + fmt(row.recalls) + '</td><td class="num">' + fmt(row.tokens) + '</td>' +
-          '<td class="num">' + fmtScore(row.avg_score) + '</td>' +
+          '<td class="num fold">' + fmtScore(row.avg_score) + '</td>' +
           '<td class="num">' + (row.ok_count || 0) + '</td>' +
-          '<td class="num">' + (row.no_hits_count || 0) + '</td>' +
-          '<td class="num">' + (row.extractive_count || 0) + '</td>';
+          '<td class="num fold">' + (row.no_hits_count || 0) + '</td>' +
+          '<td class="num fold">' + (row.extractive_count || 0) + '</td>';
       } else {
         var hasMemories = (row.memories || 0) > 0;
         var badgeCls = isGlobal ? 'badge-global' : (hasMemories ? 'badge-ok' : 'badge-extractive');
         var status = isGlobal ? 'Global' : (hasMemories ? 'Active' : 'Ingested');
         tr.innerHTML = projCell +
           '<td class="num">' + fmt(row.chunks || 0) + '</td><td class="num">' + fmt(row.memories || 0) + '</td>' +
-          '<td class="num">' + fmt(row.total_tokens || 0) + '</td>' +
-          '<td class="num"><span class="badge ' + badgeCls + '">' + status + '</span></td><td></td><td></td>';
+          '<td class="num fold">' + fmt(row.total_tokens || 0) + '</td>' +
+          '<td class="num"><span class="badge ' + badgeCls + '">' + status + '</span></td><td class="fold"></td><td class="fold"></td>';
       }
       tr.addEventListener('click', function() {
         projectFilter = projectFilter === row.project ? null : row.project;
@@ -2507,9 +2640,24 @@
   // consistent so the raw underscore never leaks into the UI.
   function projectCell(project, cls) {
     if (project === '_global') {
-      return '<td><span class="badge badge-global">Global</span></td>';
+      return '<td class="' + cls + '"><span class="badge badge-global">Global</span></td>';
     }
     return '<td class="' + cls + '" title="' + esc(project) + '">' + esc(project) + '</td>';
+  }
+
+  function recallCells(row, withAgent) {
+    return '<td class="fold dim nowrap">' + relativeTime(row.timestamp) + '</td>' +
+      (withAgent ? '<td class="fold nowrap">' + esc(agentLabel(row.agent)) + '</td>' : '') +
+      projectCell(row.project, 'fold truncate') +
+      '<td class="truncate main" title="' + esc(row.query_preview) + '"><span class="clip">' + esc(row.query_preview) + '</span>' +
+        cellSub([relativeTime(row.timestamp)].concat(withAgent ? agentLabel(row.agent) : [],
+          row.project === '_global' ? 'Global' : row.project,
+          (row.hits_count || 0) + ' hits', fmtMs(row.latency_ms)).join(' · ')) + '</td>' +
+      '<td class="num fold">' + (row.hits_count || 0) + '</td>' +
+      '<td class="num fold">' + fmtScore(row.top_score) + '</td>' +
+      '<td class="num fold">' + fmt(row.tokens_injected) + '</td>' +
+      '<td class="num fold">' + fmtMs(row.latency_ms) + '</td>' +
+      '<td>' + badge(row.status) + '</td>';
   }
 
   function renderRecalls(data) {
@@ -2533,15 +2681,7 @@
     visibleRows(recallRows, 'recalls').forEach(function(row) {
       var tr = el('tr', {});
       tr.innerHTML =
-        '<td class="dim nowrap">' + relativeTime(row.timestamp) + '</td>' +
-        '<td class="nowrap">' + esc(agentLabel(row.agent)) + '</td>' +
-        projectCell(row.project, 'truncate') +
-        '<td class="truncate" title="' + esc(row.query_preview) + '">' + esc(row.query_preview) + '</td>' +
-        '<td class="num">' + (row.hits_count || 0) + '</td>' +
-        '<td class="num">' + fmtScore(row.top_score) + '</td>' +
-        '<td class="num">' + fmt(row.tokens_injected) + '</td>' +
-        '<td class="num">' + fmtMs(row.latency_ms) + '</td>' +
-        '<td>' + badge(row.status) + '</td>';
+        recallCells(row, true);
       tbody.appendChild(tr);
     });
     appendShowAllRow(tbody, 'recalls', recallRows.length, 9,
@@ -2624,12 +2764,15 @@
       return;
     }
     banner.style.display = 'flex';
-    if (status === 'no_artifacts')
-      msg.innerHTML = 'No artifacts ingested yet. Run <code>memor service install</code> to start the daemon.';
-    else if (status === 'no_recalls')
-      msg.innerHTML = 'Artifacts indexed. Install the hook: <code>memor install-hook</code>';
+    // The four states get_onboarding_status() can return, less 'full' above.
+    if (status === 'no_data')
+      msg.innerHTML = 'No sessions read yet. Run <code>memor service install</code> to start the daemon, and <code>memor install-hook</code> to use what it finds.';
+    else if (status === 'ingesting')
+      msg.innerHTML = 'Reading your agents’ sessions. No memories have been distilled from them yet.';
+    else if (status === 'extractive')
+      msg.innerHTML = 'Memories are being collected. None of them are decisions, lessons or fixes yet.';
     else
-      msg.innerHTML = 'Status: <strong>' + esc(status) + '</strong>. Run <code>memor help</code> for guidance.';
+      msg.innerHTML = 'Setup is not finished. Run <code>memor help</code> for the next step.';
   }
 
   function renderROI(data) {
@@ -2640,7 +2783,7 @@
     document.getElementById('roi-turns').textContent = totalTurns.toLocaleString('en-US');
     if (data.tool_call_reduction_pct > 0 && data.turns_with_recall >= 5 && data.turns_without_recall >= 5) {
       document.getElementById('roi-value').textContent = data.tool_call_reduction_pct + '% fewer';
-      document.getElementById('roi-desc').textContent = 'fewer tool calls when Memor injects context';
+      document.getElementById('roi-desc').textContent = 'tool calls when memor injects context';
       card.style.display = 'block';
     }
   }
@@ -2735,11 +2878,11 @@
       if (proxy && proxy.tokens_before > 0) {
         document.getElementById('ap-saved-pct').textContent = proxy.pct_saved + '%';
         document.getElementById('ap-saved-sub').textContent =
-          fmt(proxy.tokens_before) + ' → ' + fmt(proxy.tokens_after) + ' · ' + fmt(proxy.requests) + ' req';
+          fmt(proxy.tokens_before) + ' → ' + fmt(proxy.tokens_after) + ' · hook + proxy';
       } else {
         document.getElementById('ap-saved-pct').textContent = '–';
         document.getElementById('ap-saved-sub').textContent =
-          'no proxy data';
+          'none measured';
       }
 
       renderAgentContribution(data.contribution, agent);
@@ -2762,14 +2905,7 @@
         recalls.forEach(function(row) {
           var tr = el('tr', {});
           tr.innerHTML =
-            '<td class="dim nowrap">' + relativeTime(row.timestamp) + '</td>' +
-            projectCell(row.project, 'truncate') +
-            '<td class="truncate" title="' + esc(row.query_preview) + '">' + esc(row.query_preview) + '</td>' +
-            '<td class="num">' + (row.hits_count || 0) + '</td>' +
-            '<td class="num">' + fmtScore(row.top_score) + '</td>' +
-            '<td class="num">' + fmt(row.tokens_injected) + '</td>' +
-            '<td class="num">' + fmtMs(row.latency_ms) + '</td>' +
-            '<td>' + badge(row.status) + '</td>';
+            recallCells(row, false);
           tbody.appendChild(tr);
         });
       }
@@ -2898,14 +3034,14 @@
       }
       var el = document.createElement('div');
       el.className = cls;
-      el.innerHTML = '<span class="k">' + c.prompt_chars + ' chars'
-        + (c.exploratory ? ' · explor.' : '') + '</span>'
+      el.innerHTML = '<span class="k">' + String(c.prompt_chars).replace('-+', '+') + ' chars'
+        + (c.exploratory ? ', tentative' : '') + '</span>'
         + '<span class="v">' + val + '</span>';
       el.title = c.n_with + ' with recall / ' + c.n_without + ' without';
       strataEl.appendChild(el);
     });
 
-    noteEl.textContent = (data.claim_scope ? '[' + data.claim_scope + '] ' : '')
+    noteEl.textContent = (data.claim_scope === 'claude_code_episodes' ? 'Claude Code sessions only. ' : '')
       + (data.confound || '');
   }
 
