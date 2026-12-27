@@ -469,7 +469,7 @@ Memor runs two complementary local paths. Combine them or use either alone:
        Daemon ingests sessions ── Claude ~/.claude/projects/
                                   Codex  ~/.codex/sessions/
                                   Cursor Cursor composer store (SQLite)
-                                  Kimi   ~/.kimi/sessions/
+                                  Kimi   ~/.kimi-code/sessions/
                                   Goose  ~/.local/share/goose/...
                                   Jcode  ~/.jcode/sessions/
                                   Docs   watched folders (memor docs watch)
@@ -606,7 +606,7 @@ registration made this way in place.
 | **Codex CLI** | `UserPromptSubmit` + `additionalContext` | `~/.codex/hooks.json`, then approve it with `/hooks` in Codex | `memor install-hook --agent codex` |
 | **Copilot CLI** | `userPromptSubmitted` + `additionalContext` | `~/.copilot/hooks/memor.json` | `memor install-hook --agent copilot` |
 | **Cursor** | `beforeSubmitPrompt` + `additionalContext` | `~/.claude/settings.json` (loaded as Claude user hooks) | automatic, covered by the Claude install |
-| **Kimi CLI** | `UserPromptSubmit` + plain-text context | `~/.kimi/config.toml` | `memor install-hook --agent kimi` |
+| **Kimi** | `UserPromptSubmit` + plain-text context | `~/.kimi-code/config.toml`, and `~/.kimi/config.toml` for the older kimi-cli | `memor install-hook --agent kimi` |
 | **Goose** | `UserPromptSubmit` + `additionalContext` | `~/.agents/plugins/memor/` | `memor install-hook --agent goose` |
 | **Jcode** | `turn_end` / `session_end` (ingest only, jcode hooks are observers and cannot inject) | `~/.jcode/config.toml` | `memor install-hook --agent jcode` |
 
@@ -627,7 +627,7 @@ A single `memor-hook` binary auto-detects which agent is calling it, so no separ
 
 **Background processes** (supervised by `memor service install`):
 
-1. **Daemon.** Polls local agent session stores (Claude Code `~/.claude/projects/`, Kimi `~/.kimi/sessions/`, Goose `~/.local/share/goose/sessions/sessions.db`), embeds chunks, runs distillation, analyzes feedback (Claude), promotes cross-project patterns to global scope, compacts duplicates, auto-compacts the vector index when bloated, tracks session-level token usage. Model providers are not ingest sources; only the agent that owns the session. All local. Use `memor backfill` for a one-shot ingest of past sessions.
+1. **Daemon.** Polls local agent session stores (Claude Code `~/.claude/projects/`, Kimi `~/.kimi-code/sessions/` and the older `~/.kimi/sessions/`, Goose `~/.local/share/goose/sessions/sessions.db`), embeds chunks, runs distillation, analyzes feedback (Claude), promotes cross-project patterns to global scope, compacts duplicates, auto-compacts the vector index when bloated, tracks session-level token usage. Model providers are not ingest sources; only the agent that owns the session. All local. Use `memor backfill` for a one-shot ingest of past sessions.
 2. **Hook.** Fires on every prompt, recalls relevant memories, injects them as context. Works across Claude Code, Cursor, Codex, Copilot, Kimi, and Goose. Measured on 2,285 real recalls that returned hits: median 176 ms, 90th percentile 3.1 s. The tail was concurrent prompts queueing behind one another in the sidecar, now fixed; the ledger figure still includes recalls served before that. A single recall is ~120 ms. A recall that finds nothing returns in about 214 ms, because the relevance gate rejects before the lexical channel runs. The embedding itself is well under a millisecond; the time is retrieval and ranking over a store this size.
 3. **Proxy** (optional). Intercepts Anthropic/OpenAI API calls on `127.0.0.1:8421`, serves recall, compresses tool payloads, forwards to your provider, and writes savings and recall ledgers. Started automatically by `memor install-proxy`.
 
@@ -848,7 +848,7 @@ memor/
 │   ├── cursor.py                 Cursor composer store (SQLite, read-only)
 │   ├── jcode.py                  ~/.jcode/sessions/ + journal appends
 │   ├── goose.py                  Goose sessions.db (SQLite)
-│   ├── kimi.py                   ~/.kimi/sessions/ wire.jsonl
+│   ├── kimi.py                   ~/.kimi-code/ and ~/.kimi/ wire.jsonl
 │   ├── documents.py              Markdown / text parsing
 │   ├── document_watch.py         Watched note folders (auto-ingested)
 │   └── sources.py                Registry used by daemon + backfill
