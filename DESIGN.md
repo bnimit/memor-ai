@@ -1,221 +1,229 @@
 ---
 name: memor dashboard
-description: A measurement sheet. Savings drawn to scale, one typeface, one colour.
+description: Evergreen. Deep green ground, one friendly grotesque, pink where memor helped.
 colors:
-  ground: "#ffffff"
-  ground-dark: "#121212"
-  field: "#f3f3f3"
-  field-dark: "#1f1f1f"
-  track: "#d6d6d6"
-  track-dark: "#454545"
-  node: "#8a8a8a"
-  node-dark: "#7a7a7a"
-  rule: "#dedede"
-  rule-dark: "#303030"
-  ink: "#111111"
-  ink-dark: "#f4f4f4"
-  ink-2: "#474747"
-  ink-2-dark: "#c4c4c4"
-  ink-3: "#696969"
-  ink-3-dark: "#999999"
-  saved: "#00803f"
-  saved-dark: "#35c778"
-  warn: "#cc7700"
-  warn-dark: "#f2a02e"
-  warn-field: "#fff1d6"
-  warn-field-dark: "#33260f"
-  error: "#bf2a1c"
-  error-dark: "#ff8070"
+  ground: "#0f3a2c"
+  field: "#174b39"
+  field-2: "#1f5a45"
+  track: "#3f7d64"
+  past: "#4d9174"
+  node: "#7ab59b"
+  rule: "#2b6450"
+  ink: "#f3efe6"
+  ink-2: "#d5e2d9"
+  ink-3: "#b9d0c3"
+  saved: "#ffb3c7"
+  saved-word: "#ffb3c7"
+  lit: "#ffb3c7"
+  on-lit: "#143528"
+  warn: "#ffd166"
+  warn-field: "#ffd166"
+  on-warn: "#2a2100"
+  ground-daylight: "#f1f7f3"
+  field-daylight: "#dfebe3"
+  field-2-daylight: "#d0e1d6"
+  track-daylight: "#b4d0c1"
+  past-daylight: "#5f9a80"
+  node-daylight: "#4f8a70"
+  rule-daylight: "#c3d8cb"
+  ink-daylight: "#0f3a2c"
+  ink-2-daylight: "#2b5243"
+  ink-3-daylight: "#456a5a"
+  saved-daylight: "#cf3a6d"
+  saved-word-daylight: "#c22f63"
+  warn-daylight: "#b36b00"
 typography:
   hero:
-    fontFamily: "Hanken Grotesk, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "6rem"
-    fontWeight: 600
-    lineHeight: 0.95
-    letterSpacing: "-0.04em"
-  brand:
-    fontSize: "1.375rem"
-    fontWeight: 700
-    lineHeight: 1
-    letterSpacing: "-0.035em"
+    fontFamily: "Familjen Grotesk, Helvetica Neue, Helvetica, Arial, sans-serif"
+    fontSize: "5.5rem"
+    fontWeight: 500
+    lineHeight: 0.98
+    letterSpacing: "-0.045em"
   title:
-    fontSize: "2rem"
-    fontWeight: 600
-    lineHeight: 1.1
-    letterSpacing: "-0.025em"
+    fontSize: "3.5rem"
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: "-0.04em"
   figure:
-    fontSize: "1.75rem"
+    fontSize: "2.125rem"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "-0.03em"
+  head:
+    fontSize: "1.5rem"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.02em"
-  head:
-    fontSize: "1.125rem"
-    fontWeight: 600
-    lineHeight: 1.25
-    letterSpacing: "-0.01em"
   lead:
-    fontSize: "1rem"
+    fontSize: "1.25rem"
   body:
-    fontSize: "0.875rem"
+    fontSize: "1.0625rem"
     fontWeight: 400
     lineHeight: 1.5
   data:
-    fontSize: "0.8125rem"
-    fontFeature: "tnum"
+    fontSize: "0.9375rem"
   note:
-    fontSize: "0.75rem"
+    fontSize: "0.875rem"
 rounded:
-  none: "0"
+  card: "18px"
+  small-card: "14px"
+  pill: "99px"
 spacing:
   gap: "24px"
-  edge: "40px"
+  card-gap: "16px"
+  edge: "64px"
   section: "72px"
 components:
-  scale-bar:
-    backgroundColor: "{colors.track}"
-    height: "56px"
-  scale-bar-saved:
-    backgroundColor: "{colors.saved}"
-    height: "56px"
-  control:
-    backgroundColor: "{colors.ground}"
-    textColor: "{colors.ink}"
-    typography: "{typography.data}"
-    rounded: "{rounded.none}"
+  moment:
+    backgroundColor: "{colors.field}"
+    rounded: "{rounded.card}"
+    padding: "26px 28px"
+  moment-first:
+    backgroundColor: "{colors.lit}"
+    textColor: "{colors.on-lit}"
+    rounded: "{rounded.card}"
+    padding: "34px 36px"
+  pill:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.pill}"
     height: "36px"
+  pill-current:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
 ---
 
 # Design System: memor dashboard
 
 ## Overview
 
-**Creative North Star: "The Measurement Sheet"**
+**Creative North Star: "It already knew."**
 
-memor's argument is a proportion: how much of what would have been sent was
-kept out. So the page is set like a printed measurement sheet, and the main
-picture on it is that proportion drawn at its true size.
+People install memor so they stop explaining the same thing twice. The page
+opens by saying how often that happened, then shows the moments themselves. The
+measurements that support it are one page away, not in front of it.
 
-The language is the International Typographic Style. Text is flush left on a
-twelve-column grid, hierarchy comes from size and space, and a line appears only
-where it separates one thing from another. Everything lives in
-`memor/dashboard/static/index.html`; the tokens are the CSS custom properties at
-the top of that file, and the `-dark` values above are the same properties under
-`prefers-color-scheme: dark`.
+It should feel like good news from something quiet and dependable: a deep green
+room, large friendly type, and one warm colour that turns up where memor helped.
+Everything lives in `memor/dashboard/static/index.html`; the tokens are the CSS
+custom properties at the top of that file. The `-daylight` values above are the
+same properties under `data-theme="light"`.
 
 **Key Characteristics:**
 
-- One typeface, Hanken Grotesk, served from the package.
-- Black, white and grey, plus green for one meaning.
-- No cards, shadows, gradients or rounded corners.
-- A heading column on the left, the evidence for it on the right.
+- Deep green is the default whatever the system is set to. Daylight is a choice
+  in the footer, kept in the browser.
+- One typeface, Familjen Grotesk, served from the package.
+- Sentences before figures. A number arrives inside a claim a person would make.
+- Soft shapes: 18px cards, pill switches, round-ended bars.
 
 ## Colors
 
-Neutral greys with no tint, so the one colour is unmistakable.
-
 ### Primary
 
-- **Saved green** (#00803f, #35c778 in dark): a token kept out of a prompt, a
-  memory found, a service that is running.
+- **Saved pink** marks what memor did: a memory used, a token kept out of a
+  prompt, a recall that found something, a service that is running.
+- **Lit** is the same pink as a surface, for the one moment that leads the
+  overview. It stays pale in Daylight, where the marks need a deeper pink.
+- **Saved word** is the only pink that may be text: the wordmark and the number
+  in the headline.
 
 ### Neutral
 
-- **Ground**: the page. **Field**: hover and pressed backgrounds.
-- **Track**: the part of a bar that was still sent. It is not a text colour.
-- **Node**: links and session chunks in the provenance graph, at least 3:1 on
-  the ground so the evidence can be seen.
-- **Ink, Ink 2, Ink 3**: text, supporting text, labels and notes. All three pass
-  4.5:1 on the ground in both themes.
+- **Ground**, **Field** (cards, pills), **Field 2** (hover, chart wash): three
+  steps of the same green.
+- **Track**: the rest of a bar. **Past**: earlier weeks and misses, which carry
+  data of their own and so keep 3:1 on the ground. **Node**: session chunks and
+  links in the graph.
+- **Ink, Ink 2, Ink 3**: warm off-white, then two green-tinted steps. All pass
+  4.5:1 on both ground and field.
 
 ### State
 
-- **Warn** is for marks that need attention, **Warn field** for the banner behind
-  ink text.
-- **Error** is for a server that is not responding and the lowest quality scores.
+- **Warn** is one yellow for everything that needs attention. There is no red: it
+  sits too close to pink to be told apart at a glance.
 
 ### Named Rules
 
-**The One Meaning Rule.** Green means memor did its job. It is always a mark (a bar, a
-square, a dot), never the colour of words, and never identifies an agent.
+**The Pink Means Helped Rule.** Pink never decorates and never identifies an
+agent. If memor did nothing there, it is not pink.
 
-**The Shape Too Rule.** State is never colour alone: a filled square is running,
-a half square needs attention, a hollow square is off, and a
-dotted one is unknown because the server did not answer. A verdict is written in
-ink with its mark in front.
+**The Shape Too Rule.** State is never colour alone. A filled dot is running, a
+half dot needs attention, a hollow dot is off, a dotted one is unknown because
+the server did not answer. A verdict is written in ink with its mark in front.
 
 ## Typography
 
-**Family:** Hanken Grotesk (variable, Latin), falling back to Helvetica and
+**Family:** Familjen Grotesk (variable, Latin), falling back to Helvetica and
 Arial. Monospace is only for commands the reader can type.
 
-### Hierarchy
-
-- **Hero** (600, 6rem, 4.5rem on phones): the lifetime saving. One per page.
-- **Title** (600, 2rem): the page name.
-- **Figure** (600, 1.75rem): a measured number or a verdict.
-- **Head** (600, 1.125rem): a section.
-- **Body** (400, 0.875rem), **Data** (0.8125rem, tabular figures), **Note**
-  (0.75rem): prose up to about 70 characters wide.
+- **Hero** (500, 5.5rem, 3.25rem on phones): the overview's one claim, and the
+  lifetime figure on Evidence.
+- **Title** (500, 3.5rem): the page name.
+- **Moment** (600): what memor remembered. 2.875rem on the lit card and 1.375rem
+  on the rest, one step down when it runs past about 90 characters.
+- **Sum** (500, 4.25rem): the tokens left over on the overview.
+- **Figure** (600, 2.125rem): a measured number or a verdict.
+- **Head** (600, 1.5rem): a section, named by the question it answers.
+- **Body** (1.0625rem), **Data** (0.9375rem), **Note** (0.875rem). Nothing is
+  smaller than 13px.
 
 Labels are sentence case. There are no all-caps labels and no small headings
 sitting above larger ones.
 
 ## Layout
 
-A 216px text rail, then twelve columns with 24px gutters and 40px margins, up to
-1560px wide. A section gives three columns to its heading and nine to its
-evidence, and sections sit 72px apart. A table that needs the room takes all
-twelve columns with its heading above it.
+A top bar on every page: wordmark, four pages, and one line saying whether memor
+is working. Content runs to 1440px with 64px margins, in sections 64 to 72px
+apart. On Evidence and Agents a section gives three columns to its heading and
+nine to its evidence; a table that needs the room takes all twelve.
 
+- **Overview** reads: how often it helped, which times, what it saved after
+  paying for memory, what it learned this week.
 - **At 1180px** headings move above their evidence.
-- **At 860px** the rail becomes a sticky top bar with a scrolling row of pages,
-  figures go two across, and touch targets are at least 44px high.
+- **At 860px** the bar sticks, cards stack, tables fold, and touch targets are at
+  least 44px high.
 
 ## Elevation & Depth
 
-None. Only the chart tooltip sits above the page, and it does so by inverting
-ink and ground.
-
-## Shapes
-
-Square corners. Hairlines separate rows; an ink line opens a table or a figure.
-The only circles are nodes in the provenance graph.
+Flat. Cards are a lighter green, never a shadow. Only the chart tooltip sits
+above the page, and it does so by inverting ink and ground.
 
 ## Components
 
-- **Scale bar.** The signature. Saved in green, sent in grey, each at its true
-  share, with a 2px gap and both ends labelled. On the overview it is 56px high
-  with a 0 to 100% tick row; elsewhere it is 16px. With nothing measured it is an
-  empty frame, never a full grey bar.
-- **Meter row.** Name, bar, percentage, detail. Used for paths, agents and
-  sources. A row with nothing measured shows a hairline, not an empty bar.
-- **Figure.** An ink line, a label, a number, a note.
-- **Rail link.** Text only. The current page is bold with a short ink line
-  running in from the page edge.
-- **Period switch.** Plain words; the chosen one is bold and underlined.
-- **Table.** Hairline rows, right-aligned tabular numbers, sort buttons in the
-  header. Long period tables show eight rows and a "Show all" button. On
-  phones a table keeps its name and deciding columns, and the rest fold into a
-  small line under the name.
+- **Moment.** Who asked and where, what they asked, what memor remembered, and
+  the session it came from. The memory is the largest thing in it. The first is
+  lit, and is one that crossed between agents when there is one that week.
+- **Headline.** The strongest thing that is true and no stronger. Used this week;
+  found but not yet judged; a quiet week; memories waiting; nothing yet. Never a
+  zero. An estimate says so directly beneath.
+- **Scale bar.** Saved in pink beside the rest, each at its true share, with both
+  ends labelled. With nothing measured it is an empty outline.
+- **Meter row.** Name, bar, value, detail. A row with nothing measured shows a
+  hairline, not an empty bar.
+- **Pills.** Agents, jumps within Evidence, periods, and colours. The current one
+  is ink on ground, reversed.
+- **Table.** Hairline rows, right-aligned numbers, eight rows and a "Show all"
+  button. On phones the rest folds into a small line under the name.
 - **Provenance graph.** A label appears only where it crosses nothing. Choosing a
   node by click, tap or arrow key prints its full text under the graph.
-- **Charts.** 2px lines with a 10% wash, columns up to 24px wide, hairline grid,
-  round tick values, a tooltip on hover.
-- **Control.** Select or button, 36px high, 1px outline, square.
+- **Charts.** 3px lines over a green wash, columns up to 24px wide with 4px ends,
+  hairline grid, round tick values, a tooltip on hover.
 - **Focus.** A 2px ink outline, offset 3px, on everything that takes focus.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** draw a saving as a share of the whole it came from.
-- **Do** say "not enough data" as plainly as a result.
+- **Do** say what happened in words first, then show the number behind it.
+- **Do** label an estimate next to the number.
 - **Do** keep the last good figures when the server stops, and say it stopped.
 - **Do** serve every asset from the package.
 
 ### Don't:
 
+- **Don't** use pink for anything memor did not do.
 - **Don't** give agents their own colours. Their names identify them.
-- **Don't** add cards, shadows, gradients, pills or rounded corners.
+- **Don't** add shadows, gradients, or a card inside a card.
 - **Don't** put a number in `--track` or `--rule`; neither is readable as text.
 - **Don't** add hook and proxy savings together without saying so in the label.

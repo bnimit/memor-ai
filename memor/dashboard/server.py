@@ -103,6 +103,20 @@ def create_app(db_path: str | None = None) -> FastAPI:
         recall_stats["global_memories"] = global_count
         return recall_stats
 
+    @app.get("/api/helped")
+    def helped_summary():
+        """What the front page leads with: memories put to use, and which."""
+        from memor.dashboard.helped import helped
+
+        return helped(_store())
+
+    @app.get("/api/memories")
+    def memories(limit: int = Query(50, ge=1, le=500)):
+        """The newest memories, each as one readable line."""
+        from memor.dashboard.helped import recent_memories
+
+        return recent_memories(_store(), limit=limit)
+
     @app.get("/api/projects")
     def projects():
         store = _store()

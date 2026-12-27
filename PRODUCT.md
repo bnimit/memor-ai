@@ -14,15 +14,16 @@ web
 Developers who use more than one AI coding agent on the same machine (Claude
 Code, Cursor, Codex, Copilot, Kimi, Goose, jcode).
 
-Inferred: they open the dashboard briefly, between tasks, to answer one of
-three questions. Is memor running? Is it worth running? Where did this memory
-come from?
+They want to feel that memor is helping. Inferred: they open the dashboard
+briefly, between tasks, to answer one of three questions. Is it helping me? Is
+it running? Where did this memory come from?
 
 ## Product Purpose
 
 One local memory shared by every coding agent, plus compression of noisy tool
-output before it reaches the model. The dashboard shows whether both are
-working, in measured numbers.
+output before it reaches the model. The dashboard leads with what people
+install memor for, not having to explain something twice, and keeps the
+measurements behind it one page away.
 
 ## Positioning
 
@@ -43,6 +44,9 @@ disk. It also reports what it cannot prove.
   in the browser.
 - Hook and proxy savings are measured differently. A rate followed over time
   keeps them apart; anywhere they are added together, the label says so.
+- "Used" means a recalled memory's words or meaning overlapped with what the agent
+  wrote next. It is memor's own estimate, and it settles only after a session
+  ends, so waiting is reported apart from unused.
 - Terms: chunk (a piece of transcript), distilled memory, recall, hook path,
   proxy path, superseded (retired by a newer memory).
 

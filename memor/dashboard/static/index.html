@@ -3,134 +3,138 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="light dark">
-<title>Memor Dashboard</title>
-<link rel="preload" href="static/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<title>memor</title>
+<link rel="preload" href="static/fonts/familjen-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Before first paint, so the page never flashes the other colours.
+  try { if (localStorage.getItem('memor.dashboard.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+</script>
 <style>
-  /* The design system is documented in DESIGN.md. In short: one typeface, one
-     grid, no cards, and one colour. Green is only ever a mark meaning "memor
-     did its job": a token kept out of a prompt, a memory found. */
+  /* The design system is documented in DESIGN.md. In short: deep green ground,
+     one friendly grotesque, and pink wherever memor helped. */
   @font-face {
-    font-family: 'Hanken Grotesk';
-    src: url('static/fonts/hanken-grotesk-latin.woff2') format('woff2');
-    font-weight: 100 900; font-style: normal; font-display: swap;
+    font-family: 'Familjen Grotesk';
+    src: url('static/fonts/familjen-grotesk-latin.woff2') format('woff2');
+    font-weight: 400 700; font-style: normal; font-display: swap;
   }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
 
   :root {
-    color-scheme: light;
-    --ground: #ffffff;
-    --field: #f3f3f3;
-    --track: #d6d6d6;
-    --rule: #dedede;
-    --node: #8a8a8a;
-    --ink: #111111;
-    --ink-2: #474747;
-    --ink-3: #696969;
-    --saved: #00803f;
-    --saved-wash: rgba(0, 128, 63, 0.1);
-    --warn: #cc7700;
-    --warn-field: #fff1d6;
-    --error: #bf2a1c;
+    color-scheme: dark;
+    --ground: #0f3a2c;
+    --field: #174b39;
+    --field-2: #1f5a45;
+    --track: #3f7d64;
+    --past: #4d9174;
+    --node: #7ab59b;
+    --rule: #2b6450;
+    --ink: #f3efe6;
+    --ink-2: #d5e2d9;
+    --ink-3: #b9d0c3;
+    --saved: #ffb3c7;
+    --saved-word: #ffb3c7;
+    --lit: #ffb3c7;
+    --on-lit: #143528;
+    --warn: #ffd166;
+    --warn-field: #ffd166;
+    --on-warn: #2a2100;
 
-    --font: 'Hanken Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --font: 'Familjen Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
     --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    --t-note: 0.75rem;
-    --t-data: 0.8125rem;
-    --t-body: 0.875rem;
-    --t-lead: 1rem;
-    --t-head: 1.125rem;
-    --t-figure: 1.75rem;
-    --t-title: 2rem;
-    --t-hero: 6rem;
+    --t-note: 0.875rem;
+    --t-data: 0.9375rem;
+    --t-body: 1.0625rem;
+    --t-lead: 1.25rem;
+    --t-head: 1.5rem;
+    --t-figure: 2.125rem;
+    --t-title: 3.5rem;
+    --t-hero: 5.5rem;
 
     --gap: 24px;
-    --edge: 40px;
+    --edge: 64px;
+    --round: 18px;
     --ease: cubic-bezier(0.2, 0, 0, 1);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --ground: #121212;
-      --field: #1f1f1f;
-      --track: #454545;
-      --rule: #303030;
-      --node: #7a7a7a;
-      --ink: #f4f4f4;
-      --ink-2: #c4c4c4;
-      --ink-3: #999999;
-      --saved: #35c778;
-      --saved-wash: rgba(53, 199, 120, 0.14);
-      --warn: #f2a02e;
-      --warn-field: #33260f;
-      --error: #ff8070;
-    }
+  /* The daylight version, chosen from the footer. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --ground: #f1f7f3;
+    --field: #dfebe3;
+    --field-2: #d0e1d6;
+    --track: #b4d0c1;
+    --past: #5f9a80;
+    --node: #4f8a70;
+    --rule: #c3d8cb;
+    --ink: #0f3a2c;
+    --ink-2: #2b5243;
+    --ink-3: #456a5a;
+    --saved: #cf3a6d;
+    --saved-word: #c22f63;
+    --warn: #b36b00;
   }
 
-  html { scrollbar-color: var(--track) transparent; }
+  html { scrollbar-color: var(--track) transparent; background: var(--ground); }
   body {
     font-family: var(--font); font-size: var(--t-body); line-height: 1.5;
     color: var(--ink); background: var(--ground);
-    min-height: 100vh; -webkit-font-smoothing: antialiased;
-    text-underline-offset: 0.2em;
+    min-height: 100vh; -webkit-font-smoothing: antialiased; text-underline-offset: 0.2em;
   }
-  ::selection { background: var(--saved); color: var(--ground); }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  ::selection { background: var(--lit); color: var(--on-lit); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
   h1, h2, h3 { font-weight: 600; text-wrap: balance; }
-  h1 { font-size: var(--t-title); line-height: 1.1; letter-spacing: -0.025em; }
-  h2 { font-size: var(--t-head); line-height: 1.25; letter-spacing: -0.01em; }
-  h3 { font-size: var(--t-body); line-height: 1.4; }
+  h1 { font-size: var(--t-title); line-height: 1; letter-spacing: -0.04em; font-weight: 500; }
+  h2 { font-size: var(--t-head); line-height: 1.2; letter-spacing: -0.02em; }
+  h3 { font-size: var(--t-lead); line-height: 1.3; letter-spacing: -0.01em; }
   button, select, input { font: inherit; color: inherit; }
   button { background: none; border: 0; cursor: pointer; text-align: left; }
-  code { font-family: var(--code); font-size: 0.92em; }
-  svg text { font-family: var(--font); font-variant-numeric: tabular-nums; }
+  code { font-family: var(--code); font-size: 0.88em; }
+  svg text { font-family: var(--font); }
 
   /* ── Frame ─────────────────────────────────────────────── */
-  .frame {
-    display: grid; grid-template-columns: 216px minmax(0, 1fr);
-    max-width: 1560px;
+  .frame { max-width: 1440px; margin: 0 auto; }
+  .top {
+    display: flex; align-items: center; gap: 12px 44px; padding: 24px var(--edge) 20px;
   }
-  .rail {
-    position: sticky; top: 0; height: 100vh; overflow-y: auto;
-    padding: 32px 16px 28px var(--edge);
-    display: flex; flex-direction: column;
-  }
-  .brand {
-    font-size: 1.375rem; font-weight: 700; line-height: 1;
-    letter-spacing: -0.035em; margin-bottom: 44px;
-  }
-  .brand .accent { color: var(--saved); }
-  .desk-tabs { display: flex; flex-direction: column; }
-  .nav-group { font-size: var(--t-note); color: var(--ink-3); margin: 24px 0 4px; }
+  .brand { font-size: 1.75rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: var(--saved-word); }
+  .desk-tabs { display: flex; gap: 28px; }
   .desk-tab {
-    position: relative; padding: 5px 0; min-height: 32px;
-    font-size: var(--t-body); color: var(--ink-2);
-    transition: color 150ms var(--ease);
+    min-height: 40px; color: var(--ink-3); transition: color 150ms var(--ease);
   }
   .desk-tab:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; }
   .desk-tab[aria-current] { color: var(--ink); font-weight: 700; text-decoration: none; }
-  .desk-tab[aria-current]::before {
-    content: ''; position: absolute; left: calc(var(--edge) * -1); top: 50%;
-    width: calc(var(--edge) - 12px); height: 2px; margin-top: -1px; background: var(--ink);
-  }
-  .rail-foot {
-    margin-top: auto; padding-top: 24px;
-    font-size: var(--t-note); line-height: 1.6; color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .rail-foot .down { color: var(--error); font-weight: 600; }
-
-  .container { padding: 32px var(--edge) 96px; min-width: 0; }
+  .top-status { margin-left: auto; color: var(--ink-2); text-align: right; }
+  .container { padding: 28px var(--edge) 72px; min-width: 0; }
   .pane { display: none; }
   .pane.active { display: block; }
+  .foot {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin: 0 var(--edge);
+    padding: 20px 0 32px; border-top: 1px solid var(--rule);
+    font-size: var(--t-note); color: var(--ink-3);
+  }
+  .foot .theme { margin-left: auto; display: flex; gap: 4px; }
+
+  /* Pill switches: pages within a page, periods, light and dark. */
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill, .seg button {
+    min-height: 36px; padding: 0 16px; border-radius: 99px; color: var(--ink-2);
+    background: var(--field); font-size: var(--t-data); transition: background 150ms var(--ease);
+  }
+  .pill:hover, .seg button:hover { background: var(--field-2); color: var(--ink); }
+  .pill[aria-current], .pill[aria-pressed="true"], .seg button[aria-pressed="true"] {
+    background: var(--ink); color: var(--ground); font-weight: 600;
+  }
+  .foot .pill { min-height: 32px; font-size: var(--t-note); }
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 40px; }
+  .page-head + .status-row, .page-head + section, .status-row + section { margin-top: 48px; }
 
   /* ── Attention banner ──────────────────────────────────── */
   .banner {
     display: none; gap: 4px var(--gap); flex-wrap: wrap; align-items: baseline;
-    background: var(--warn-field); padding: 14px 16px; margin-bottom: 32px;
+    background: var(--warn-field); color: var(--on-warn); border-radius: var(--round);
+    padding: 18px 28px; margin-bottom: 28px;
   }
   .banner strong { flex: 0 0 auto; }
   .banner p { flex: 1 1 32ch; max-width: 90ch; }
@@ -138,8 +142,8 @@
 
   /* ── Marks: state is a shape as well as a colour ───────── */
   .led, .badge::before, .key::before {
-    content: ''; display: inline-block; flex: none; width: 8px; height: 8px;
-    margin-right: 8px; border: 1.5px solid var(--ink-3); background: transparent;
+    content: ''; display: inline-block; flex: none; width: 10px; height: 10px;
+    margin-right: 9px; border: 2px solid var(--ink-3); border-radius: 50%; background: transparent;
   }
   .led.on, .badge-ok::before, .key-saved::before { background: var(--saved); border-color: var(--saved); }
   .led.warn, .badge-extractive::before {
@@ -151,308 +155,332 @@
   .badge-global::before { display: none; }
   .badge-global { font-weight: 600; }
   .key-rest::before { background: var(--track); border-color: var(--track); }
+  .key-miss::before { background: var(--past); border-color: var(--past); }
   .key-node::before { background: var(--node); border-color: var(--node); }
-  .key-round::before { border-radius: 50%; }
-  .key-retired::before { border-color: var(--warn); border-radius: 50%; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--t-note); color: var(--ink-2); }
+  .key-retired::before { border-color: var(--warn); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: var(--t-note); color: var(--ink-2); }
+
+  /* ── Overview: how often it helped ─────────────────────── */
+  .lead {
+    display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 40px 64px;
+    align-items: end; padding: 36px 0 64px;
+  }
+  .lead h1 { font-size: var(--t-hero); line-height: 0.98; letter-spacing: -0.045em; max-width: 15ch; }
+  .lead h1 b { font-weight: inherit; color: var(--saved-word); }
+  .lead p { margin-top: 26px; font-size: var(--t-lead); line-height: 1.45; color: var(--ink-2); max-width: 48ch; text-wrap: pretty; }
+  .lead p.basis { margin-top: 10px; font-size: var(--t-data); color: var(--ink-3); max-width: 60ch; }
+  .weeks { display: flex; align-items: flex-end; gap: 8px; height: 150px; }
+  .weeks i { flex: 1; min-height: 8px; border-radius: 99px; background: var(--past); }
+  .weeks i.none { background: var(--field-2); }
+  .weeks i:last-child { background: var(--saved); }
+  .weeks i.none:last-child { background: var(--track); }
+  .weeks-ends { display: flex; justify-content: space-between; margin-top: 12px; font-size: var(--t-note); color: var(--ink-3); }
+
+  .moments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+  .moment { background: var(--field); border-radius: var(--round); padding: 26px 28px; min-width: 0; overflow-wrap: anywhere; }
+  .moment .where, .moment .from { font-size: var(--t-note); color: var(--ink-3); }
+  .moment .where b { color: var(--ink); font-weight: 700; }
+  .moment .asked {
+    margin-top: 14px; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .moment .knew { margin-top: 8px; font-size: 1.375rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; text-wrap: pretty; }
+  .moment.long .knew { font-size: 1.125rem; line-height: 1.3; letter-spacing: -0.005em; }
+  .moment .from { margin-top: 14px; }
+  .moment.first {
+    grid-column: 1 / -1; background: var(--lit); color: var(--on-lit); padding: 34px 36px;
+    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); grid-template-rows: auto 1fr; gap: 0 40px;
+  }
+  .moment.first :is(.where, .where b, .asked, .from) { color: var(--on-lit); }
+  .moment.first .asked { font-size: 1.1875rem; line-height: 1.4; margin-top: 12px; -webkit-line-clamp: 4; align-self: start; }
+  .moment.first .say { grid-column: 2; grid-row: 1 / 3; }
+  .moment.first .knew { margin: 0; font-size: 2.875rem; line-height: 1.03; letter-spacing: -0.035em; }
+  .moment.first.long .knew { font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.02em; }
+
+  .halves { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px 72px; margin-top: 64px; }
+  .sum { margin-top: 18px; font-size: 4.25rem; font-weight: 500; line-height: 1; letter-spacing: -0.05em; }
+  .sum.words { font-size: var(--t-figure); letter-spacing: -0.03em; line-height: 1.15; }
+  .sum + p { margin-top: 12px; color: var(--ink-2); max-width: 46ch; text-wrap: pretty; }
+  .learned { list-style: none; margin-top: 18px; }
+  .learned li {
+    display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 2px 18px; align-items: baseline;
+    padding: 15px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere;
+  }
+  .learned-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 6px; }
+  .learned .what { font-weight: 600; line-height: 1.35; }
+  .learned :is(.type, .proj) { color: var(--ink-3); font-size: var(--t-data); }
+  .learned .proj { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* ── Status line ───────────────────────────────────────── */
   .status-row {
-    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px var(--gap);
-    margin-bottom: 56px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 3fr); gap: 14px var(--gap);
   }
-  .status-row > div { grid-column: span 2; }
-  .status-row > .status-agents { grid-column: span 6; }
   .status-row dt { font-size: var(--t-note); color: var(--ink-3); }
   .status-row dd { font-weight: 600; }
 
-  /* ── Hero ──────────────────────────────────────────────── */
-  .savings-hero-row {
-    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px var(--gap);
-    align-items: start;
-  }
-  .savings-hero-main { grid-column: span 6; }
-  .savings-hero-facts { grid-column: 7 / -1; padding-top: 7px; }
-  .hero-tokens {
-    font-size: var(--t-hero); font-weight: 600; line-height: 0.95;
-    letter-spacing: -0.04em; margin: 12px 0 0 -0.02em;
-  }
+  /* ── Token savings ─────────────────────────────────────── */
+  .savings-hero-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px 72px; align-items: start; }
+  .hero-tokens { font-size: var(--t-hero); font-weight: 500; line-height: 0.95; letter-spacing: -0.045em; margin-top: 14px; }
   .hero-tokens.empty { color: var(--track); }
-  #hero-dollar { font-size: var(--t-lead); }
-  #cum-saved-lifetime { margin-top: 8px; color: var(--ink-2); }
-  #hero-footnote { margin-top: 8px; max-width: 70ch; color: var(--ink-3); font-size: var(--t-data); }
+  #hero-dollar { font-size: var(--t-lead); line-height: 1.4; }
+  #cum-saved-lifetime { margin-top: 10px; color: var(--ink-2); }
+  #hero-footnote { margin-top: 10px; max-width: 70ch; color: var(--ink-3); font-size: var(--t-data); }
   #hero-rate-btn, #hero-rate-input {
-    border-bottom: 1px solid var(--ink-3); line-height: 1.3; padding: 0 2px;
+    border: 0; border-radius: 8px; background: var(--field); line-height: 1.3; padding: 1px 8px; font-weight: 600;
   }
-  /* A bigger target than the digit it holds. */
-  #hero-rate-btn { position: relative; min-width: 24px; text-align: center; }
+  #hero-rate-btn { position: relative; min-width: 28px; text-align: center; }
   #hero-rate-btn::after { content: ''; position: absolute; inset: -4px 0; }
-  #hero-rate-btn:hover { border-bottom-color: var(--ink); background: var(--field); }
-  #hero-rate-input {
-    width: 4.5rem; background: var(--field); border-width: 0 0 1px; border-color: var(--ink); border-style: solid;
-  }
+  #hero-rate-btn:hover { background: var(--field-2); }
+  #hero-rate-input { width: 5rem; }
   .text-btn {
-    display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
-    font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px;
-    text-decoration-color: var(--ink-3);
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600;
+    text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--ink-3);
   }
   .text-btn:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
   .text-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.75; fill: none; }
-  #hero-recall-pill { margin-top: 12px; }
+  #hero-recall-pill { margin-top: 10px; }
 
-  /* ── To scale: the one signature. A saving is always drawn as its true
-        share of what would have been sent. ──────────────────────────── */
-  .scale { margin-top: 40px; }
-  .scale-head, .scale-ends { display: flex; justify-content: space-between; gap: 4px var(--gap); flex-wrap: wrap; }
-  .scale-head { margin-bottom: 10px; }
-  .scale-head > :last-child { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .scale-bar { display: flex; gap: 2px; height: 56px; }
-  .scale-bar i { display: block; min-width: 0; background: var(--track); transition: flex-grow 250ms var(--ease); }
+  /* ── To scale: a saving is always drawn as its true share. ─ */
+  .scale { margin-top: 44px; }
+  .scale-head, .scale-ends { display: flex; justify-content: space-between; gap: 4px var(--gap); flex-wrap: wrap; align-items: baseline; }
+  .scale-head { margin-bottom: 14px; }
+  .scale-head > :last-child { color: var(--ink-2); }
+  .scale-bar { display: flex; gap: 4px; height: 40px; }
+  .scale-bar i { display: block; min-width: 0; border-radius: 99px; background: var(--track); transition: flex-grow 250ms var(--ease); }
   .scale-bar i:first-child { background: var(--saved); }
-  .scale-bar.none i { background: none; border: 1px solid var(--rule); }
+  .scale-bar.none i { background: none; border: 2px solid var(--rule); }
   .scale-bar.none ~ * { display: none; }
   .scale-ticks {
-    display: flex; justify-content: space-between; margin-top: 4px;
-    font-size: var(--t-note); line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums;
+    display: flex; justify-content: space-between; margin-top: 6px;
+    font-size: var(--t-note); line-height: 1; color: var(--ink-3);
   }
-  .scale-ticks span { width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; }
+  .scale-ticks span { width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; white-space: nowrap; }
   .scale-ticks span::before { content: ''; width: 1px; height: 6px; background: var(--ink-3); flex: none; }
   .scale-ticks span:first-child { align-items: flex-start; }
   .scale-ticks span:last-child { align-items: flex-end; }
-  .scale-ends { margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .scale-ends { margin-top: 12px; font-size: var(--t-data); }
   .scale-ends > :last-child { color: var(--ink-2); }
-  .scale.slim { margin: 16px 0 20px; }
-  .scale.slim .scale-bar { height: 16px; }
+  .scale.slim { margin: 22px 0 24px; }
+  .scale.slim .scale-bar { height: 28px; }
 
   .meter {
-    display: grid; width: 100%; padding: 10px 0; align-items: center;
-    grid-template-columns: minmax(96px, 2fr) minmax(80px, 4fr) minmax(88px, 1.2fr) minmax(0, 5fr);
-    gap: 2px var(--gap); border-bottom: 1px solid var(--rule); font-size: var(--t-data);
+    display: grid; width: 100%; padding: 13px 0; align-items: center;
+    grid-template-columns: minmax(96px, 2fr) minmax(80px, 4fr) minmax(92px, 1.2fr) minmax(0, 5fr);
+    gap: 4px var(--gap); border-top: 1px solid var(--rule); font-size: var(--t-data);
   }
-  .meter:first-child { border-top: 1px solid var(--ink); }
-  .meter .name { font-weight: 600; }
-  .meter .bar { height: 8px; background: var(--track); }
-  .meter .bar i { display: block; height: 100%; background: var(--saved); }
-  .meter .bar.none { background: none; border-top: 1px solid var(--rule); height: 0; }
-  .meter .val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .meter .name { font-weight: 600; font-size: var(--t-body); }
+  .meter .bar { height: 12px; border-radius: 99px; background: var(--track); }
+  .meter .bar i { display: block; height: 100%; min-width: 12px; border-radius: 99px; background: var(--saved); }
+  .meter .bar.zero i { display: none; }
+  .meter .bar.none { background: none; border-top: 1px solid var(--rule); border-radius: 0; height: 0; }
+  .meter .val { text-align: right; font-weight: 600; }
   .meter .val.muted { color: var(--ink-3); font-weight: 400; }
-  .meter .sub { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  button.meter:hover { background: var(--field); }
+  .meter .sub { color: var(--ink-2); }
   button.meter:hover .name { text-decoration: underline; }
+  button.meter:hover { background: var(--field); box-shadow: -16px 0 var(--field), 16px 0 var(--field); }
 
   /* ── Sections: heading column, evidence column ─────────── */
   .row {
-    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px var(--gap);
-    margin-top: 72px; align-items: start;
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px var(--gap);
+    margin-top: 72px; align-items: start; scroll-margin-top: 24px;
   }
   .row > header { grid-column: span 3; }
   .row > .body { grid-column: span 9; min-width: 0; }
   .row.wide { row-gap: 0; }
   .row.wide > header, .row.wide > .body { grid-column: 1 / -1; }
-  .row.wide > header { margin-bottom: 14px; }
-  .row > header .note { margin-top: 6px; }
-  .pane > .row:first-of-type { margin-top: 48px; }
+  .row.wide > header { margin-bottom: 18px; }
+  .row > header .note { margin-top: 8px; }
   .note { font-size: var(--t-data); color: var(--ink-3); max-width: 70ch; text-wrap: pretty; }
-  .note.after { margin-top: 14px; }
-  .lede { margin-top: 10px; max-width: 65ch; color: var(--ink-2); text-wrap: pretty; }
-  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px var(--gap); flex-wrap: wrap; margin-bottom: 12px; }
-  .verdict { font-size: var(--t-figure); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
-  .chart-big.verdict { margin-bottom: 8px; }
+  .note.after { margin-top: 16px; }
+  .lede { margin-top: 18px; max-width: 62ch; font-size: var(--t-lead); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px var(--gap); flex-wrap: wrap; margin-bottom: 16px; }
+  .verdict { font-size: var(--t-figure); font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; }
+  .chart-big.verdict { margin-bottom: 10px; }
   .rw-verdict-null { color: var(--ink-2); }
   /* A verdict is said in ink. The colour is the mark in front of it. */
   .rw-verdict-good::before, .rw-verdict-bad::before, span.pos::before,
   .rw-cell.pos .v::before, .rw-cell.neg .v::before {
-    content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
-    border: 1.5px solid var(--saved); background: var(--saved);
+    content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 9px;
+    border: 2px solid var(--saved); border-radius: 50%; background: var(--saved);
   }
   .verdict.rw-verdict-good::before, .verdict.rw-verdict-bad::before {
-    width: 14px; height: 14px; margin-right: 12px; vertical-align: 0.06em;
+    width: 18px; height: 18px; margin-right: 13px; vertical-align: 0.05em;
   }
   .rw-verdict-bad::before, .rw-cell.neg .v::before {
     border-color: var(--warn);
     background: linear-gradient(135deg, var(--warn) 50%, transparent 50%);
   }
-  .rw-detail { max-width: 78ch; }
-  .rw-detail + .rw-detail { margin-top: 6px; }
-  .rw-strata { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px var(--gap); margin-top: 20px; }
+  .rw-detail { max-width: 76ch; }
+  .rw-detail + .rw-detail { margin-top: 8px; }
+  .rw-strata { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 24px; }
   .rw-strata:empty { display: none; }
-  .rw-cell { border-top: 1px solid var(--ink); padding-top: 6px; }
+  .rw-cell { background: var(--field); border-radius: 14px; padding: 14px 16px; }
   .rw-cell .k { display: block; font-size: var(--t-note); color: var(--ink-3); }
-  .rw-cell .v { font-size: var(--t-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rw-cell .v { font-size: var(--t-lead); font-weight: 600; }
   .rw-cell.na .v { color: var(--ink-3); font-weight: 400; }
-  .rw-cell .b { display: block; height: 8px; margin-top: 4px; background: var(--ink); }
+  .rw-cell .b { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--ink-3); }
 
   /* ── Figures ───────────────────────────────────────────── */
-  .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px var(--gap); }
+  .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .figures.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fig { border-top: 1px solid var(--ink); padding-top: 8px; min-width: 0; }
+  .fig { background: var(--field); border-radius: var(--round); padding: 18px 22px 20px; min-width: 0; }
   .fig-label { font-size: var(--t-data); color: var(--ink-2); }
-  .fig-value { font-size: var(--t-figure); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
-  .fig-sub { font-size: var(--t-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  .figures.small { margin-bottom: 24px; }
-  .figures.small .fig { border-top: 0; padding-top: 0; }
-  .figures.small .fig-value { font-size: var(--t-head); letter-spacing: -0.01em; }
+  .fig-value { font-size: var(--t-figure); font-weight: 600; line-height: 1.25; letter-spacing: -0.03em; }
+  .fig-sub { font-size: var(--t-note); color: var(--ink-3); }
+  .figures.small { margin-bottom: 28px; gap: 20px var(--gap); }
+  .figures.small .fig { background: none; padding: 0; border-radius: 0; }
+  .figures.small .fig-value { font-size: 1.375rem; letter-spacing: -0.02em; }
 
   /* ── Charts ────────────────────────────────────────────── */
-  .chart-canvas { position: relative; width: 100%; height: 176px; }
-  .chart-canvas.tall { height: 208px; }
-  .chart-canvas.short { height: 96px; }
+  .chart-canvas { position: relative; width: 100%; height: 200px; }
+  .chart-canvas.tall { height: 232px; }
+  .chart-canvas.short { height: 110px; }
   .chart-canvas svg { display: block; }
   .chart-float-tip {
     display: none; position: fixed; z-index: 100; pointer-events: none;
-    background: var(--ink); color: var(--ground); padding: 6px 10px;
-    font-size: var(--t-note); line-height: 1.45; white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+    background: var(--ink); color: var(--ground); padding: 8px 12px; border-radius: 10px;
+    font-size: var(--t-note); line-height: 1.4; white-space: nowrap;
   }
-  .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px var(--gap); }
-
-  /* ── Segmented period switch ───────────────────────────── */
-  .seg { display: inline-flex; gap: 16px; }
-  .seg button {
-    min-height: 28px; font-size: var(--t-data); color: var(--ink-3);
-    border-bottom: 2px solid transparent; transition: color 150ms var(--ease);
-  }
-  .seg button:hover { color: var(--ink); }
-  .seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+  .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 56px; }
+  .seg { display: inline-flex; gap: 6px; }
 
   /* ── Tables ────────────────────────────────────────────── */
   .scroll-x { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: var(--t-data); font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--t-data); }
   th {
     text-align: left; vertical-align: bottom; font-weight: 400; color: var(--ink-3);
-    font-size: var(--t-note); line-height: 1.3; padding: 0 var(--gap) 6px 0;
-    border-bottom: 1px solid var(--ink); white-space: nowrap;
+    font-size: var(--t-note); line-height: 1.3; padding: 0 var(--gap) 9px 0; white-space: nowrap;
   }
-  td { padding: 8px var(--gap) 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  td { padding: 11px var(--gap) 11px 0; border-top: 1px solid var(--rule); vertical-align: top; }
   th:last-child, td:last-child { padding-right: 0; }
   th.num, td.num { text-align: right; white-space: nowrap; }
   td.dim, .dim { color: var(--ink-3); }
   td.strong { font-weight: 600; }
-  td .bar { display: block; height: 4px; margin-top: 5px; background: var(--saved); }
+  td .bar { display: block; height: 6px; min-width: 6px; margin-top: 7px; border-radius: 99px; background: var(--saved); }
   .cell-sub { display: none; }
   .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+  .gist { font-weight: 600; min-width: 280px; overflow-wrap: anywhere; }
   .nowrap { white-space: nowrap; }
-  .sort { display: inline-flex; align-items: flex-end; gap: 4px; min-height: 24px; color: inherit; vertical-align: bottom; line-height: inherit; }
+  .sort { display: inline-flex; align-items: flex-end; gap: 5px; min-height: 24px; color: inherit; vertical-align: bottom; line-height: inherit; }
   th.num .sort { flex-direction: row-reverse; }
   .sort:hover, th[aria-sort] .sort { color: var(--ink); }
   th[aria-sort] .sort { font-weight: 600; }
-  .sort svg { width: 8px; height: 12px; margin-bottom: 2px; fill: var(--ink-3); opacity: 0.55; }
+  .sort svg { width: 8px; height: 12px; margin-bottom: 3px; fill: var(--ink-3); opacity: 0.55; }
   th[aria-sort] .sort svg { fill: var(--ink); opacity: 1; }
   th[aria-sort="ascending"] .sort .down, th[aria-sort="descending"] .sort .up { visibility: hidden; }
   .projects-body tr:not(.show-all-row) { cursor: pointer; }
   .projects-body tr:not(.show-all-row):hover { background: var(--field); }
-  .projects-body tr.selected td { font-weight: 600; }
+  .projects-body tr.selected td { font-weight: 700; }
   .row-btn { font: inherit; max-width: 100%; }
   .row-btn:hover { text-decoration: underline; }
   .filter-pill { font-size: var(--t-data); }
-  .filter-pill button { margin-left: 10px; font-weight: 600; text-decoration: underline; min-height: 28px; }
-  .quality-bar { height: 8px; min-width: 72px; background: var(--track); margin-top: 6px; }
-  .quality-fill { height: 100%; background: var(--saved); }
-  .quality-fill-warn { background: var(--warn); }
-  .quality-fill-error { background: var(--error); }
+  .filter-pill button { margin-left: 10px; font-weight: 600; text-decoration: underline; min-height: 32px; }
+  .quality-bar { height: 10px; min-width: 72px; margin-top: 7px; border-radius: 99px; background: var(--track); }
+  .quality-fill { height: 100%; min-width: 10px; border-radius: 99px; background: var(--saved); }
+  .quality-fill-warn, .quality-fill-error { background: var(--warn); }
   .empty-state { color: var(--ink-2); padding: 20px 0; max-width: 70ch; }
   .chart-canvas:has(.empty-state) { height: auto; }
   .chart-canvas .empty-state { padding: 0; }
-  .show-all-row td { border-bottom: 0; padding-top: 10px; }
-  .show-all-btn { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; min-height: 32px; }
+  .show-all-row td { padding-top: 12px; }
+  .show-all-btn { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; min-height: 36px; }
   .show-all-btn:hover { text-decoration-thickness: 2px; }
-
-  .savings-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); display: grid; gap: 56px var(--gap); margin-top: 72px; align-items: start; }
+  .savings-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 72px; margin-top: 64px; align-items: start; }
   .savings-breakdown > div { min-width: 0; }
-  /* The right half starts on column seven; the left gives up the extra air. */
-  .savings-breakdown > div:first-child, .chart-pair > div:first-child { padding-right: var(--gap); }
 
-  /* ── Desk + provenance ─────────────────────────────────── */
-  .desk-health { display: none; margin-top: 16px; }
+  /* ── Agents + memories ─────────────────────────────────── */
+  .desk-health { display: none; margin-top: 18px; }
   .desk-health.visible { display: block; }
   .desk-health .label { font-weight: 600; margin-right: 12px; }
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--gap); margin: 32px 0; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 24px; }
   .control {
-    height: 36px; padding: 0 10px; border: 1px solid var(--ink-3); border-radius: 0;
-    background: var(--ground); font-size: var(--t-data); max-width: 100%;
+    height: 40px; padding: 0 14px; border: 0; border-radius: 99px;
+    background: var(--field); font-size: var(--t-data); max-width: 100%;
   }
-  .control:hover { border-color: var(--ink); }
-  button.control { padding: 0 14px; font-weight: 600; }
-  button.control:active { background: var(--field); }
+  select.control { border-right: 12px solid var(--field); }
+  .control:hover { background: var(--field-2); border-color: var(--field-2); }
+  button.control { padding: 0 18px; font-weight: 600; }
+  .controls .note { margin-left: 10px; }
   #prov-graph {
-    display: block; width: 100%; height: 76vh; min-height: 520px;
-    border: 1px solid var(--rule); cursor: grab; touch-action: pan-y;
+    display: block; width: 100%; height: 76vh; min-height: 520px; margin-top: 24px;
+    background: var(--field); border-radius: var(--round); cursor: grab; touch-action: pan-y;
   }
-  #prov-detail { min-height: 3em; margin-top: 14px; max-width: 78ch; }
+  #prov-detail { min-height: 3em; margin-top: 14px; max-width: 78ch; overflow-wrap: anywhere; }
   #prov-detail .dim { display: block; font-size: var(--t-data); }
 
-  /* ── Narrower screens change structure, not type ───────── */
+  /* ── Narrower screens ──────────────────────────────────── */
   @media (max-width: 1180px) {
-    :root { --edge: 28px; }
-    .row > header, .row > .body, .savings-hero-main, .savings-hero-facts { grid-column: 1 / -1; }
-    .savings-breakdown { grid-template-columns: minmax(0, 1fr); }
-    .savings-breakdown > div:first-child { padding-right: 0; }
-    .status-row > .status-agents { grid-column: 1 / -1; }
-    .status-row > div { grid-column: span 3; }
+    :root { --edge: 36px; --t-hero: 4.5rem; }
+    .row > header, .row > .body { grid-column: 1 / -1; }
+    .savings-breakdown, .halves { grid-template-columns: minmax(0, 1fr); }
+    .moment.first .knew { font-size: 2.25rem; }
+    .top { flex-wrap: wrap; }
   }
   @media (max-width: 860px) {
-    :root { --edge: 20px; --gap: 16px; --t-hero: 4.5rem; --t-title: 1.625rem; }
-    .frame { display: block; }
-    .rail {
-      position: sticky; z-index: 50; height: auto; overflow: visible;
-      padding: 14px var(--edge) 0; background: var(--ground);
-      display: grid; grid-template-columns: 1fr auto; align-items: baseline;
-      border-bottom: 1px solid var(--ink);
+    :root { --edge: 20px; --gap: 16px; --t-hero: 3.25rem; --t-title: 2.5rem; --t-figure: 1.75rem; }
+    .top {
+      position: sticky; top: 0; z-index: 50; background: var(--ground);
+      padding-top: 14px; padding-bottom: 0; gap: 2px 16px;
     }
-    .brand { margin: 0; }
-    .rail-foot { order: 2; margin: 0; padding: 0; }
-    .rail-foot .extra { display: none; }
-    .desk-tabs {
-      order: 3; grid-column: 1 / -1; flex-direction: row; gap: 20px;
-      overflow-x: auto; margin: 4px calc(var(--edge) * -1) 0; padding: 0 var(--edge);
-      scrollbar-width: none;
-    }
-    .nav-group { display: none; }
-    .desk-tab { min-height: 44px; flex: none; }
-    .desk-tab[aria-current]::before { left: 0; right: 0; width: auto; top: auto; bottom: 0; height: 3px; }
-    .desk-tab:focus-visible { outline-offset: -2px; }
-    .container { padding-top: 24px; padding-bottom: 64px; }
-    .status-row { margin-bottom: 36px; }
-    .status-row > div { grid-column: span 4; }
-    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .brand { font-size: 1.5rem; }
+    .top-status { font-size: var(--t-note); }
+    .top-status .rest { display: none; }
+    .desk-tabs { order: 3; flex: 1 0 100%; justify-content: space-between; gap: 12px; }
+    .desk-tab { min-height: 44px; }
+    .container { padding-top: 16px; padding-bottom: 48px; }
+    .lead { grid-template-columns: minmax(0, 1fr); padding: 20px 0 48px; }
+    .lead h1 { line-height: 1; }
+    .weeks { height: 110px; }
+    .moments { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .moment { padding: 22px 22px; }
+    .moment.first { display: block; padding: 24px 22px; }
+    .moment.first .asked { margin-bottom: 12px; }
+    .moment.first .knew { font-size: 1.875rem; line-height: 1.08; }
+    .moment.first.long .knew { font-size: 1.375rem; }
+    .learned li { grid-template-columns: minmax(0, 1fr) auto; }
+    .learned .what { grid-column: 1 / -1; grid-row: 1; }
+    .sum { font-size: 3.25rem; }
+    .status-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .status-row > .status-agents { grid-column: 1 / -1; }
+    .savings-hero-row { grid-template-columns: minmax(0, 1fr); }
+    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .fig { padding: 14px 16px 16px; }
     .chart-pair { grid-template-columns: minmax(0, 1fr); }
-    .chart-pair > div:first-child { padding-right: 0; }
-    .row, .savings-breakdown { margin-top: 56px; }
+    .row, .savings-breakdown, .halves { margin-top: 56px; }
     .meter { grid-template-columns: minmax(0, 1fr) auto; }
     .meter .bar { grid-column: 1 / -1; grid-row: 2; }
     .meter .sub { grid-column: 1 / -1; }
-    .seg button, .show-all-btn, .text-btn, .filter-pill button { min-height: 44px; }
+    .pill, .seg button, .foot .pill, .show-all-btn, .text-btn, .filter-pill button { min-height: 44px; }
+    .page-head .pills { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--edge) * -1); padding: 2px var(--edge); scrollbar-width: none; max-width: 100vw; }
+    .page-head .pill { flex: none; }
     .control { height: 44px; }
+    .controls .note { margin-left: 4px; }
+    #hero-rate-btn::after { inset: -12px -8px; }
     /* Tables keep the column that decides and fold the rest under the name. */
     .fold { display: none; }
     .cell-sub { display: block; font-weight: 400; font-size: var(--t-note); color: var(--ink-3); white-space: normal; }
     td.main { width: 100%; max-width: 0; }
     td.main > .clip, td.main > .row-btn { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .gist { min-width: 0; }
     th, td { padding-right: 0; padding-left: 14px; }
     th:first-child, td:first-child, .main { padding-left: 0; }
-    #hero-rate-btn::after { inset: -14px -10px; }
     #prov-graph { min-height: 420px; height: 64vh; }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; animation: none !important; }
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   }
   @media (forced-colors: active) {
-    .scale-bar i, .bar i, td .bar, .quality-fill, .led.on, .badge-ok::before { forced-color-adjust: none; }
+    .scale-bar i, .bar i, .weeks i, td .bar, .quality-fill, .led.on, .badge-ok::before, .key::before { forced-color-adjust: none; }
   }
 </style>
 </head>
 <body>
 
 <div class="frame">
-<div class="rail">
-  <div class="brand">memor<span class="accent">.</span></div>
+<header class="top">
+  <div class="brand">memor</div>
   <nav class="desk-tabs" id="desk-tabs" aria-label="Dashboard"></nav>
-  <div class="rail-foot">
-    <div><span class="extra" id="updated-label">Updated </span><span id="last-updated" role="status">–</span></div>
-    <div class="extra">Refreshes every 30s</div>
-    <div class="extra" id="version-badge"></div>
-  </div>
-</div>
+  <div class="top-status" id="top-status" role="status"></div>
+</header>
 
 <main class="container">
   <div id="down-banner" class="banner" role="alert">
@@ -464,48 +492,53 @@
     <p id="banner-msg">No data yet. Run <code>memor service install</code> to start the daemon.</p>
   </div>
 
-  <!-- ═══════════════ PROVENANCE PANE ═══════════════ -->
-  <div class="pane" id="pane-provenance" data-pane="provenance">
-    <h1>How transcript becomes memory</h1>
-    <p class="lede">
-      Every line here was written by the distiller at ingest, not inferred later.
-      A <strong>memory</strong> is linked to the session chunks it was distilled
-      from, and to the memory it replaced when a fact changed.
-    </p>
-    <div class="controls">
-      <select id="prov-project" class="control" aria-label="Project"></select>
-      <select id="prov-density" class="control" aria-label="Number of memories shown">
-        <option value="18">18 memories, spacious</option>
-        <option value="30" selected>30 memories, balanced</option>
-        <option value="45">45 memories, busy</option>
-        <option value="90">90 memories, dense</option>
-        <option value="200">200 memories, everything</option>
-      </select>
-      <button id="prov-in" type="button" class="control">Zoom in</button>
-      <button id="prov-out" type="button" class="control">Zoom out</button>
-      <button id="prov-reset" type="button" class="control">Reset view</button>
-      <span class="note" id="prov-summary"></span>
-    </div>
-    <div class="figures" id="prov-kpis"></div>
-    <section class="row wide">
-      <header class="section-head">
-        <h2>Lineage</h2>
-        <div class="legend">
-          <span class="key key-saved key-round">Distilled memory</span>
-          <span class="key key-node key-round">Session chunk</span>
-          <span class="key key-retired">Retired (superseded)</span>
-        </div>
-      </header>
-      <div class="body">
-        <svg id="prov-graph" tabindex="0" role="application" aria-describedby="prov-help" aria-label="Graph linking each memory to the session chunks it was distilled from"></svg>
-        <p class="note after" id="prov-help">Choose a node to read it below, or press the arrow keys to step through them. Drag to pan, scroll or use the buttons to zoom.</p>
-        <p id="prov-detail" aria-live="polite"></p>
+
+  <!-- ═══════════════ OVERVIEW ═══════════════
+       Is it helping? How often, which times, what it saved, what it learned. -->
+  <div class="pane active" id="pane-overview" data-pane="overview">
+    <section class="lead" aria-label="How often memor helped">
+      <div>
+        <h1 id="hp-headline">&nbsp;</h1>
+        <p id="hp-sub"></p>
+        <p class="basis" id="hp-basis" hidden>An estimate. memor compares what each agent wrote with what it had been given.</p>
+      </div>
+      <div id="hp-trend" hidden>
+        <div class="weeks" id="hp-weeks" role="img"></div>
+        <div class="weeks-ends"><span>12 weeks ago</span><span>This week</span></div>
       </div>
     </section>
+    <section id="hp-moments-section" hidden>
+      <h2>What it remembered for you</h2>
+      <div class="moments" id="hp-moments"></div>
+    </section>
+    <div class="halves" id="hp-halves" hidden>
+      <section>
+        <h2>What it saved you</h2>
+        <div class="sum" id="hp-net">–</div>
+        <p id="hp-net-note"></p>
+        <div class="scale slim" id="hp-scale" hidden></div>
+        <button type="button" class="text-btn" data-go="measure">See the evidence</button>
+      </section>
+      <section>
+        <h2>What it learned this week</h2>
+        <ul class="learned" id="hp-learned"></ul>
+        <p class="learned-foot"><button type="button" class="text-btn" data-go="provenance" id="hp-learned-all">See all memories</button> <span class="note" id="hp-learned-more"></span></p>
+      </section>
+    </div>
   </div>
 
-  <!-- ═══════════════ OVERVIEW PANE ═══════════════ -->
-  <div class="pane active" id="pane-overview" data-pane="overview">
+  <!-- ═══════════════ EVIDENCE ═══════════════
+       The overview answers "is it helping"; this answers "how do we know". -->
+  <div class="pane" id="pane-measure" data-pane="measure">
+    <div class="page-head">
+      <h1>Evidence</h1>
+      <div class="pills" role="group" aria-label="Jump to">
+        <button type="button" class="pill" data-jump="ev-savings">Savings</button>
+        <button type="button" class="pill" data-jump="compression-panel">Compression</button>
+        <button type="button" class="pill" data-jump="recall-worth-panel">Recall</button>
+        <button type="button" class="pill" data-jump="ev-activity">Activity</button>
+      </div>
+    </div>
     <dl class="status-row" id="status-row">
       <div><dt>Proxy</dt><dd><span class="led" id="led-proxy"></span><span id="status-proxy">–</span></dd></div>
       <div><dt>Hook</dt><dd><span class="led" id="led-hook"></span><span id="status-hook">–</span></dd></div>
@@ -513,10 +546,10 @@
       <div class="status-agents"><dt>Agents</dt><dd id="status-agents">–</dd></div>
     </dl>
 
-    <section class="savings-hero" aria-label="Token savings">
+    <section class="savings-hero" id="ev-savings" aria-label="Token savings">
       <div class="savings-hero-row">
         <div class="savings-hero-main">
-          <h1>Token savings</h1>
+          <h2>Token savings</h2>
           <div class="hero-tokens" id="cum-saved-big">–</div>
           <div hidden>
             <span id="savings-pct">–</span>
@@ -550,7 +583,7 @@
 
       <div class="scale">
         <div class="scale-head">
-          <h2>Last 30 days, to scale</h2>
+          <h3>Last 30 days, to scale</h3>
           <div id="hero-subtitle">–</div>
         </div>
         <div class="scale-bar none" id="hero-scale" role="img" aria-label="No savings measured yet"><i hidden></i><i style="flex-grow:1"></i></div>
@@ -614,13 +647,6 @@
         <p class="note after" id="sb-note"></p>
       </div>
     </section>
-  </div>
-
-  <!-- ═══════════════ MEASUREMENT PANE ═══════════════
-       Compression receipt first, then ledger, then recall evidence, then ops.
-       Overview answers "are you saving tokens"; this answers "how do we know". -->
-  <div class="pane" id="pane-measure" data-pane="measure">
-    <h1>Measurement</h1>
 
     <section class="row" id="compression-panel">
       <header>
@@ -672,14 +698,6 @@
       </div>
     </section>
 
-    <section class="row" id="proxy-savings-section" style="display:none;">
-      <header>
-        <h2>Savings by agent</h2>
-        <p class="note">Last 30 days, hook and proxy added together</p>
-      </header>
-      <div class="body" id="proxy-savings-grid"></div>
-    </section>
-
     <section class="row" id="recall-worth-panel">
       <header>
         <h2>Does recall reduce work?</h2>
@@ -714,7 +732,7 @@
       <div class="body">
         <div class="legend">
           <span class="key key-saved">Hits</span>
-          <span class="key key-rest">Miss</span>
+          <span class="key key-miss">Miss</span>
         </div>
         <div class="chart-canvas" id="trend-chart"></div>
       </div>
@@ -757,8 +775,63 @@
       </div>
     </section>
 
+    <section class="row wide" id="ev-activity">
+      <header><h2>Projects</h2></header>
+      <div class="body scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-col="project" data-type="str"><button type="button" class="sort"><span>Project</span></button></th>
+              <th class="sortable num" data-col="artifacts" data-type="num"><button type="button" class="sort"><span id="th-col1">Chunks</span></button></th>
+              <th class="sortable num" data-col="memories" data-type="num"><button type="button" class="sort"><span id="th-col2">Memories</span></button></th>
+              <th class="sortable num fold" data-col="total_tokens" data-type="num"><button type="button" class="sort"><span id="th-col3">Tokens</span></button></th>
+              <th class="num" id="th-col4">Status</th>
+              <th class="num fold" id="th-col5"></th>
+              <th class="num fold" id="th-col6"></th>
+            </tr>
+          </thead>
+          <tbody id="projects-body" class="projects-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="row wide" id="recent-recalls">
+      <header class="section-head">
+        <h2>Recent recalls</h2>
+        <div class="filter-bar" id="filter-bar"></div>
+      </header>
+      <div class="body scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th class="fold">Time</th><th class="fold">Agent</th><th class="fold">Project</th><th class="main">Query</th>
+              <th class="num fold">Hits</th><th class="num fold">Score</th><th class="num fold">Tokens</th><th class="num fold">Latency</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="recalls-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════════ MEMORIES ═══════════════ -->
+  <div class="pane" id="pane-provenance" data-pane="provenance">
+    <h1>Memories</h1>
+    <p class="lede" id="mem-lede"></p>
+    <section class="row wide" id="mem-section" hidden>
+      <header><h2>Newest first</h2></header>
+      <div class="body scroll-x">
+        <table>
+          <thead>
+            <tr><th class="main">Memory</th><th class="fold">Kind</th><th class="fold">Project</th><th class="fold">From</th><th class="num fold">Learned</th><th class="num">Used</th></tr>
+          </thead>
+          <tbody id="mem-body"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="row wide" id="quality-section" style="display:none;">
-      <header><h2>Memory quality</h2></header>
+      <header><h2>Which ones earn their place</h2></header>
       <div class="body scroll-x">
         <table>
           <thead>
@@ -772,9 +845,63 @@
       </div>
     </section>
 
+    <section class="row wide" id="lineage-section">
+      <header class="section-head">
+        <h2>Where each one came from</h2>
+        <div class="legend">
+          <span class="key key-saved key-round">Distilled memory</span>
+          <span class="key key-node key-round">Session chunk</span>
+          <span class="key key-retired">Retired (superseded)</span>
+        </div>
+      </header>
+      <div class="body">
+    <p class="note" style="margin-bottom:20px;">Every line was recorded when the memory was made, not worked out later. A memory is linked to the session chunks it was drawn from, and to the memory it replaced when a fact changed.</p>
+    <div class="controls">
+      <select id="prov-project" class="control" aria-label="Project"></select>
+      <select id="prov-density" class="control" aria-label="Number of memories shown">
+        <option value="18">18 memories, spacious</option>
+        <option value="30" selected>30 memories, balanced</option>
+        <option value="45">45 memories, busy</option>
+        <option value="90">90 memories, dense</option>
+        <option value="200">200 memories, everything</option>
+      </select>
+      <button id="prov-in" type="button" class="control">Zoom in</button>
+      <button id="prov-out" type="button" class="control">Zoom out</button>
+      <button id="prov-reset" type="button" class="control">Reset view</button>
+      <span class="note" id="prov-summary"></span>
+    </div>
+    <div class="figures" id="prov-kpis"></div>
+        <svg id="prov-graph" tabindex="0" role="application" aria-describedby="prov-help" aria-label="Graph linking each memory to the session chunks it was distilled from"></svg>
+        <p class="note after" id="prov-help">Choose a node to read it below, or press the arrow keys to step through them. Drag to pan, scroll or use the buttons to zoom.</p>
+        <p id="prov-detail" aria-live="polite"></p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════════ AGENTS ═══════════════ -->
+  <div class="pane" id="pane-agents" data-pane="agents">
+    <div class="page-head"><h1>Agents</h1><div class="pills agent-pills" role="group" aria-label="Agent"></div></div>
+    <p class="lede">They all read and write one memory. This is who does, and whether it carries between them.</p>
+
+    <section class="row" id="agent-compare-section" style="display:none;">
+      <header>
+        <h2>Who reads it</h2>
+        <p class="note">Recalls by each agent. Choose one to see its own page.</p>
+      </header>
+      <div class="body" id="agent-compare"></div>
+    </section>
+
+    <section class="row" id="proxy-savings-section" style="display:none;">
+      <header>
+        <h2>What each one saved</h2>
+        <p class="note">Last 30 days, hook and proxy added together</p>
+      </header>
+      <div class="body" id="proxy-savings-grid"></div>
+    </section>
+
     <section class="row" id="cross-tool-section" style="display:none;">
       <header>
-        <h2>Cross-tool memory</h2>
+        <h2>Do they help each other?</h2>
         <p class="note">
           Did a memory written while using one agent help in another? Kept apart from
           same-tool, because blending the two hides the only comparison that matters.
@@ -814,57 +941,10 @@
         </div>
       </div>
     </section>
-
-    <section class="row" id="agent-compare-section" style="display:none;">
-      <header>
-        <h2>Desks</h2>
-        <p class="note">Recalls per agent</p>
-      </header>
-      <div class="body" id="agent-compare"></div>
-    </section>
-
-    <section class="row wide">
-      <header><h2>Projects</h2></header>
-      <div class="body scroll-x">
-        <table>
-          <thead>
-            <tr>
-              <th class="sortable" data-col="project" data-type="str"><button type="button" class="sort"><span>Project</span></button></th>
-              <th class="sortable num" data-col="artifacts" data-type="num"><button type="button" class="sort"><span id="th-col1">Chunks</span></button></th>
-              <th class="sortable num" data-col="memories" data-type="num"><button type="button" class="sort"><span id="th-col2">Memories</span></button></th>
-              <th class="sortable num fold" data-col="total_tokens" data-type="num"><button type="button" class="sort"><span id="th-col3">Tokens</span></button></th>
-              <th class="num" id="th-col4">Status</th>
-              <th class="num fold" id="th-col5"></th>
-              <th class="num fold" id="th-col6"></th>
-            </tr>
-          </thead>
-          <tbody id="projects-body" class="projects-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="row wide">
-      <header class="section-head">
-        <h2>Recent recalls</h2>
-        <div class="filter-bar" id="filter-bar"></div>
-      </header>
-      <div class="body scroll-x">
-        <table>
-          <thead>
-            <tr>
-              <th class="fold">Time</th><th class="fold">Agent</th><th class="fold">Project</th><th class="main">Query</th>
-              <th class="num fold">Hits</th><th class="num fold">Score</th><th class="num fold">Tokens</th><th class="num fold">Latency</th><th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="recalls-body"></tbody>
-        </table>
-      </div>
-    </section>
   </div>
 
-  <!-- ═══════════════ AGENT PANE (template host) ═══════════════ -->
   <div class="pane" id="pane-agent" data-pane="agent">
-    <h1 id="agent-pane-title">Agent</h1>
+    <div class="page-head"><h1 id="agent-pane-title">Agent</h1><div class="pills agent-pills" role="group" aria-label="Agent"></div></div>
     <div class="desk-health" id="ap-desk-health" aria-live="polite">
       <span class="led" id="ap-byok-led"></span><span class="label">BYOK proxy</span>
       <span class="detail" id="ap-byok-detail">–</span>
@@ -903,7 +983,7 @@
             <h2>Recall volume</h2>
             <div class="legend">
               <span class="key key-saved">Hits</span>
-              <span class="key key-rest">Miss</span>
+              <span class="key key-miss">Miss</span>
               <span>30d</span>
             </div>
           </div>
@@ -964,6 +1044,15 @@
     </section>
   </div>
 </main>
+<footer class="foot">
+  <span><span id="updated-label">Updated </span><span id="last-updated">–</span></span>
+  <span>Refreshes every 30s</span>
+  <span id="version-badge"></span>
+  <span class="theme" role="group" aria-label="Colours">
+    <button type="button" class="pill" data-theme-choice="dark">Evergreen</button>
+    <button type="button" class="pill" data-theme-choice="light">Daylight</button>
+  </span>
+</footer>
 </div>
 <div class="chart-float-tip" id="chart-tip" role="status"></div>
 
@@ -980,7 +1069,7 @@
   var activePane = 'overview';
   var knownAgents = CORE_AGENTS.slice();
 
-  var FIXED_PANES = ['overview', 'measure', 'provenance'];
+  var FIXED_PANES = ['overview', 'measure', 'provenance', 'agents'];
 
   /* memor-dashboard-helpers */
   var DEFAULT_TOKEN_RATE_PER_M = 3;
@@ -1134,6 +1223,17 @@
     return d.toLocaleDateString();
   }
 
+  // The same, said in days and weeks: "12 days ago" places a memory where a
+  // date has to be worked out.
+  function longAgo(ts) {
+    var days = Math.floor((Date.now() / 1000 - ts) / 86400);
+    if (!ts || days < 1) return relativeTime(ts);
+    if (days === 1) return 'yesterday';
+    if (days < 21) return days + ' days ago';
+    if (days < 90) return Math.round(days / 7) + ' weeks ago';
+    return Math.round(days / 30) + ' months ago';
+  }
+
   function badge(status) {
     var map = {
       ok: ['badge-ok', 'Success'],
@@ -1193,11 +1293,10 @@
 
   function stampUpdated() {
     var out = document.getElementById('last-updated');
-    out.classList.toggle('down', SERVER_DOWN);
-    document.getElementById('updated-label').hidden = SERVER_DOWN;
+    document.getElementById('updated-label').textContent = SERVER_DOWN ? 'Last read ' : 'Updated ';
+    renderTopStatus();
     document.getElementById('down-banner').style.display = SERVER_DOWN ? 'flex' : 'none';
     if (SERVER_DOWN) {
-      out.textContent = 'Server not responding';
       // "Off" would be a claim nobody can check from here.
       ['proxy', 'hook', 'daemon'].forEach(function(name) {
         document.getElementById('led-' + name).className = 'led unknown';
@@ -1229,7 +1328,7 @@
     row.innerHTML =
       '<span class="name truncate">' + esc(o.name) + '</span>' +
       (o.share == null ? '<span class="bar none"></span>'
-        : '<span class="bar"' + (o.relative ? ' style="background:none"' : '') + '><i style="width:'
+        : '<span class="bar' + (o.share > 0 ? '' : ' zero') + '"' + (o.relative ? ' style="background:none"' : '') + '><i style="width:'
           + Math.max(0, Math.min(100, o.share * 100)) + '%"></i></span>') +
       '<span class="val' + (o.muted ? ' muted' : '') + '">' + esc(o.value) + '</span>' +
       '<span class="sub">' + esc(o.sub || '') + '</span>';
@@ -1291,7 +1390,7 @@
       var yy = Math.round(f.y(v)) + 0.5;
       f.svg += '<line x1="' + padL + '" y1="' + yy + '" x2="' + W + '" y2="' + yy +
         '" stroke="var(--' + (Math.abs(v) < step / 1e6 ? 'ink-3' : 'rule') + ')"/>' +
-        '<text x="' + (padL - 10) + '" y="' + (yy + 4) + '" fill="var(--ink-3)" font-size="12" text-anchor="end">' +
+        '<text x="' + (padL - 10) + '" y="' + (yy + 4) + '" fill="var(--ink-3)" font-size="13" text-anchor="end">' +
         fmt(Math.round(v * 100) / 100).replace('.0', '') + '</text>';
     }
     var days = Math.round((t1 - t0) / 86400000);
@@ -1301,7 +1400,7 @@
       var x = f.x(t.getTime());
       var anchor = x > W - 20 ? 'end' : (x < padL + 18 ? 'start' : 'middle');
       f.svg += '<text x="' + (anchor === 'end' ? W : x) + '" y="' + (H - 4) +
-        '" fill="var(--ink-3)" font-size="12" text-anchor="' + anchor + '">' + isoDay(t.getTime()).slice(5) + '</text>';
+        '" fill="var(--ink-3)" font-size="13" text-anchor="' + anchor + '">' + isoDay(t.getTime()).slice(5) + '</text>';
     }
     return f;
   }
@@ -1330,8 +1429,8 @@
       '<svg width="' + f.W + '" height="' + f.H + '" role="img" aria-label="' +
         esc(fmt(vals[last]) + ' ' + unit + ' by ' + series[last].day) + '">' + f.svg +
       '<path d="M' + f.x(times[0]) + ',' + f.y(0) + ' L' + pts.join(' L') + ' L' + f.x(times[last]) + ',' + f.y(0) +
-        ' Z" fill="' + color + '" opacity="0.1"/>' +
-      '<path d="M' + pts.join(' L') + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>' +
+        ' Z" fill="var(--field-2)" opacity="0.7"/>' +
+      '<path d="M' + pts.join(' L') + '" fill="none" stroke="' + color + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' +
       '<g class="cross" visibility="hidden"><line y1="' + f.top + '" y2="' + f.bottom + '" stroke="var(--ink)"/>' +
         '<circle r="5" fill="' + color + '" stroke="var(--ground)" stroke-width="2"/></g></svg>';
     var svg = container.firstChild, cross = svg.querySelector('.cross');
@@ -1374,9 +1473,9 @@
       var x = f.x(dayTime(d.day)) - bar / 2, hits = d.hits || 0;
       var yHit = f.y(hits), yAll = f.y(d.recalls);
       body += '<g data-i="' + i + '">' +
-        (hits ? '<rect x="' + x + '" y="' + yHit + '" width="' + bar + '" height="' + (f.bottom - yHit) + '" fill="var(--saved)"/>' : '') +
+        (hits ? '<rect x="' + x + '" y="' + yHit + '" width="' + bar + '" height="' + (f.bottom - yHit) + '" rx="' + Math.min(4, bar / 2) + '" fill="var(--saved)"/>' : '') +
         (d.recalls > hits ? '<rect x="' + x + '" y="' + yAll + '" width="' + bar + '" height="' +
-          Math.max(1, yHit - yAll - (hits ? 2 : 0)) + '" fill="var(--track)"/>' : '') +
+          Math.max(1, yHit - yAll - (hits ? 2 : 0)) + '" rx="' + Math.min(4, bar / 2) + '" fill="var(--past)"/>' : '') +
         '<rect x="' + (x - 1) + '" y="' + f.top + '" width="' + (bar + 2) + '" height="' + (f.bottom - f.top) + '" fill="transparent"/></g>';
     });
     container.innerHTML = '<svg width="' + f.W + '" height="' + f.H + '" role="img" aria-label="' +
@@ -1399,7 +1498,8 @@
     nav.innerHTML = '';
     function add(id, label) {
       var btn = el('button', { class: 'desk-tab', type: 'button', 'data-pane': id });
-      if (activePane === id) btn.setAttribute('aria-current', 'page');
+      var here = activePane === id || (id === 'agents' && FIXED_PANES.indexOf(activePane) === -1);
+      if (here) btn.setAttribute('aria-current', 'page');
       btn.textContent = label;
       btn.addEventListener('click', function() { switchPane(id); });
       nav.appendChild(btn);
@@ -1407,22 +1507,34 @@
       if (focused === id) btn.focus();
     }
     add('overview', 'Overview');
-    add('measure', 'Measurement');
-    add('provenance', 'Provenance');
-    var group = el('div', { class: 'nav-group' });
-    group.textContent = 'Agents';
-    nav.appendChild(group);
-    knownAgents.forEach(function(a) { add(a, agentLabel(a)); });
-    revealTab();
+    add('provenance', 'Memories');
+    add('measure', 'Evidence');
+    add('agents', 'Agents');
+    renderAgentPills();
   }
 
-  // On a phone the list scrolls sideways; keep the current entry in view.
-  function revealTab() {
-    var nav = document.getElementById('desk-tabs');
-    var cur = nav.querySelector('[aria-current]');
-    if (cur && nav.scrollWidth > nav.clientWidth) {
-      nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
-    }
+  // Every agent, on the Agents page and on each agent's own page.
+  function renderAgentPills() {
+    document.querySelectorAll('.agent-pills').forEach(function(box) {
+      var had = box.contains(document.activeElement) && document.activeElement.dataset.pane;
+      box.innerHTML = '';
+      [['agents', 'All']].concat(knownAgents.map(function(a) { return [a, agentLabel(a)]; })).forEach(function(p) {
+        var btn = el('button', { class: 'pill', type: 'button', 'data-pane': p[0] });
+        if (activePane === p[0]) btn.setAttribute('aria-current', 'page');
+        btn.textContent = p[1];
+        btn.addEventListener('click', function() {
+          switchPane(p[0]);
+          var now = document.querySelector('.pane.active .agent-pills [aria-current]');
+          if (now) now.focus({ preventScroll: true });
+        });
+        box.appendChild(btn);
+        if (had === p[0]) btn.focus({ preventScroll: true });
+      });
+      var cur = box.querySelector('[aria-current]');
+      if (cur && box.scrollWidth > box.clientWidth) {
+        box.scrollLeft = cur.offsetLeft - (box.clientWidth - cur.offsetWidth) / 2;
+      }
+    });
   }
 
   function switchPane(id) {
@@ -1433,12 +1545,10 @@
     document.getElementById('pane-overview').classList.toggle('active', id === 'overview');
     document.getElementById('pane-measure').classList.toggle('active', id === 'measure');
     document.getElementById('pane-provenance').classList.toggle('active', id === 'provenance');
+    document.getElementById('pane-agents').classList.toggle('active', id === 'agents');
     document.getElementById('pane-agent').classList.toggle('active', FIXED_PANES.indexOf(id) === -1);
     renderTabs();
-    if (id === 'overview') refreshOverview();
-    else if (id === 'measure') refreshMeasure();
-    else if (id === 'provenance') loadProvenance(document.getElementById('prov-project').value);
-    else loadAgentPane(id);
+    refresh();
   }
 
 
@@ -1746,7 +1856,7 @@
 
     function colour(n) {
       if (n.kind !== 'memory') return 'var(--node)';
-      return n.active ? 'var(--saved)' : 'var(--ground)';
+      return n.active ? 'var(--saved)' : 'var(--field)';
     }
 
     layout.edges.forEach(function(e) {
@@ -1775,7 +1885,7 @@
       // A ring in the ground colour keeps touching nodes apart; a retired
       // memory is hollow, so its state does not rest on colour alone.
       var retired = n.kind === 'memory' && !n.active;
-      c.setAttribute('stroke', retired ? 'var(--warn)' : 'var(--ground)');
+      c.setAttribute('stroke', retired ? 'var(--warn)' : 'var(--field)');
       c.setAttribute('stroke-width', '2');
       var title = document.createElementNS(NS, 'title');
       title.textContent = nodeKind(n) + '\n\n' + (n.preview || '');
@@ -1806,10 +1916,10 @@
       if (!n.showLabel || !n.label) return;
       var label = document.createElementNS(NS, 'text');
       label.setAttribute('y', n.y + 3.5);
-      label.setAttribute('font-size', '12');
+      label.setAttribute('font-size', '13');
       label.setAttribute('fill', n.kind === 'memory' ? 'var(--ink)' : 'var(--ink-3)');
       // A halo keeps a label readable where it crosses a link.
-      label.setAttribute('stroke', 'var(--ground)');
+      label.setAttribute('stroke', 'var(--field)');
       label.setAttribute('stroke-width', '3.5');
       label.setAttribute('stroke-linejoin', 'round');
       label.setAttribute('paint-order', 'stroke');
@@ -1838,8 +1948,10 @@
     var url = '/api/provenance?limit=' + encodeURIComponent(limit) +
               (project ? ('&project=' + encodeURIComponent(project)) : '');
     return api(url).then(function(data) {
+      // Nothing distilled yet: an empty graph would only be a large blank panel.
+      document.getElementById('lineage-section').hidden = !(data.projects || []).length;
       var sel = document.getElementById('prov-project');
-      if (sel && !sel.dataset.filled) {
+      if (sel && !sel.dataset.filled && (data.projects || []).length) {
         (data.projects || []).forEach(function(p) {
           var o = el('option', { value: p.project });
           o.textContent = p.project + ' (' + p.edges + ' links)';
@@ -1891,7 +2003,154 @@
     }).catch(function(e) { console.warn(e); });
   }
 
-  /* ── Overview renderers ────────────────────────────────── */
+  /* ── Overview: is it helping? ──────────────────────────── */
+  var KINDS = { decision: 'Decision', bugfix: 'Fix', lesson: 'Lesson', snippet: 'Snippet',
+    preference: 'Preference', fact: 'Fact', gotcha: 'Gotcha', global: 'Habit' };
+  function kindLabel(t) { return KINDS[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, ' ') : 'Memory'); }
+  function projectLabel(p) { return p === '_global' ? 'every project' : p; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
+
+  // The headline is the strongest thing that is true, and no stronger.
+  function helpedHeadline(d) {
+    var used = d.used_this_week, waiting = d.waiting_this_week;
+    var later = waiting ? ' ' + plural(waiting, 'more recall is', 'more recalls are') + ' still being checked.' : '';
+    if (used > 0) {
+      return ['<b>' + used + '</b> ' + (used === 1 ? 'time' : 'times') + ' this week, an agent already knew.',
+        'Memories from earlier sessions that showed up in the work of ' + plural(d.agents_this_week, 'agent') +
+        ', across ' + plural(d.projects_this_week, 'project') + '.' + later];
+    }
+    if (d.found_this_week > 0) {
+      return ['<b>' + d.found_this_week + '</b> ' + (d.found_this_week === 1 ? 'time' : 'times') + ' this week, memor had something to offer.',
+        waiting ? 'Whether it was used is worked out once each session ends.'
+          : 'None of it has shown up in an agent’s work yet.'];
+    }
+    if (d.last_used_at) {
+      return ['A quiet week.', 'No agent has asked memor for anything. It last helped ' + longAgo(d.last_used_at) + '.'];
+    }
+    if (d.memories > 0) {
+      return ['<b>' + fmt(d.memories) + '</b> ' + (d.memories === 1 ? 'memory' : 'memories') + ', ready when you are.',
+        'They will be offered to your agents the next time you ask something they cover.'];
+    }
+    return ['Nothing to remember yet.', 'memor learns from the sessions your agents already save. Work as usual and this page fills in.'];
+  }
+
+  function momentCard(m, first) {
+    var from = '';
+    if (m.origin) {
+      from = 'From a ' + esc(agentLabel(m.origin.agent)) + ' session, ' + longAgo(m.origin.at);
+    } else from = 'Remembered ' + longAgo(m.created_at);
+    return '<article class="moment' + (first ? ' first' : '') + (m.gist.length > 90 ? ' long' : '') + '">' +
+      '<p class="where"><b>' + esc(agentLabel(m.agent)) + '</b> · ' + esc(projectLabel(m.project)) + ' · ' + longAgo(m.at) + '</p>' +
+      (m.asked ? '<p class="asked">' + esc(m.asked) + '</p>' : '') +
+      '<div class="say"><p class="knew">' + esc(m.gist) + '</p><p class="from">' + from + '</p></div></article>';
+  }
+
+  function renderHelped(d, value) {
+    var head = helpedHeadline(d);
+    document.getElementById('hp-headline').innerHTML = head[0];
+    document.getElementById('hp-sub').textContent = head[1];
+    document.getElementById('hp-basis').hidden = !d.used_this_week;
+
+    hideTip();   // the bar under the pointer is about to be replaced
+    var top = Math.max.apply(null, d.weeks.concat([1]));
+    var weeks = document.getElementById('hp-weeks');
+    document.getElementById('hp-trend').hidden = !d.weeks.some(Boolean);
+    weeks.setAttribute('aria-label', 'Times a memory was used in each of the last 12 weeks: ' + d.weeks.join(', '));
+    weeks.innerHTML = '';
+    d.weeks.forEach(function(n, i) {
+      var bar = el('i', { style: 'height:' + (n / top * 100) + '%' });
+      if (!n) bar.className = 'none';
+      bar.addEventListener('pointerenter', function() {
+        var box = bar.getBoundingClientRect(), ago = d.weeks.length - 1 - i;
+        showTip(box.left + box.width / 2, box.top, '<strong>' + n + '</strong> ' + (n === 1 ? 'time' : 'times') + '<br>' +
+          (ago === 0 ? 'this week' : ago === 1 ? 'last week' : ago + ' weeks ago'));
+      });
+      bar.addEventListener('pointerleave', hideTip);
+      weeks.appendChild(bar);
+    });
+
+    document.getElementById('hp-moments-section').hidden = !d.moments.length;
+    document.getElementById('hp-moments').innerHTML = d.moments.map(function(m, i) {
+      return momentCard(m, i === 0);
+    }).join('');
+
+    document.getElementById('hp-halves').hidden = !d.memories && !d.saved_30d;
+    renderNet(d, value);
+
+    var n = d.learned_this_week, list = document.getElementById('hp-learned');
+    list.innerHTML = d.learned.map(function(m) {
+      return '<li><span class="type">' + esc(kindLabel(m.type)) + '</span><span class="what">' + esc(m.gist) +
+        '</span><span class="proj" title="' + esc(projectLabel(m.project)) + '">' + esc(projectLabel(m.project)) + '</span></li>';
+    }).join('') || '<li class="empty"><span class="what" style="grid-column:1/-1">Nothing new in the last seven days.</span></li>';
+    document.getElementById('hp-learned-more').textContent = n > d.learned.length
+      ? 'and ' + (n - d.learned.length) + ' more this week' : '';
+    var all = document.getElementById('hp-learned-all');
+    all.hidden = !d.memories;
+    all.textContent = d.memories === 1 ? 'See the one memory' : 'See all ' + fmt(d.memories) + ' memories';
+  }
+
+  // Compression pays for recall, so the figure is what is left after both.
+  function renderNet(d, value) {
+    var sum = document.getElementById('hp-net'), note = document.getElementById('hp-net-note');
+    var bar = document.getElementById('hp-scale'), net = d.saved_30d - d.spent_30d;
+    sum.classList.toggle('words', net <= 0);
+    bar.hidden = net <= 0;
+    if (!d.saved_30d) {
+      sum.textContent = 'Not measured yet';
+      note.innerHTML = 'Savings come from shrinking noisy tool output. Run <code>memor install-compress-hook</code> to turn that on.';
+      return;
+    }
+    if (net <= 0) {
+      sum.textContent = 'Not ahead yet';
+      note.textContent = 'Over 30 days memory put ' + fmt(d.spent_30d) + ' tokens into prompts and compression took ' + fmt(d.saved_30d) + ' out.';
+      return;
+    }
+    var usd = value && value.lifetime && value.lifetime.tokens_saved > 0
+      ? pricedDollars(value.lifetime, readTokenRatePerM()).usd * net / value.lifetime.tokens_saved : null;
+    sum.textContent = fmt(net) + ' tokens';
+    note.textContent = 'lighter over 30 days, after paying for the memory itself.' +
+      (usd != null ? ' About ' + fmtUsd(usd) + ' at list price.' : '');
+    bar.innerHTML = '<div class="scale-bar" role="img"><i></i><i></i></div><div class="scale-ends">' +
+      '<span class="key key-saved">' + fmt(net) + ' yours to keep</span>' +
+      '<span class="key key-rest">' + fmt(d.spent_30d) + ' spent on remembering</span></div>';
+    setScale(bar.firstChild, net, d.spent_30d);
+    bar.firstChild.setAttribute('aria-label', fmt(net) + ' tokens kept, ' + fmt(d.spent_30d) + ' spent on remembering');
+  }
+
+  async function loadHelped() {
+    try {
+      var got = await Promise.allSettled([api('/api/helped'), api('/api/savings-value?days=30')]);
+      // "Could not ask" is not "never helped": leave the last figures up.
+      if (got[0].status !== 'fulfilled') throw got[0].reason;
+      renderHelped(got[0].value, got[1].status === 'fulfilled' ? got[1].value : null);
+    } catch (e) { console.warn(e); }
+  }
+
+  /* ── Memories ──────────────────────────────────────────── */
+  function renderMemories(rows) {
+    var body = document.getElementById('mem-body');
+    body.innerHTML = '';
+    document.getElementById('mem-section').hidden = !rows.length;
+    document.getElementById('mem-lede').textContent = rows.length
+      ? 'What memor has kept from your sessions, one line each, and how often each has been put to use.'
+      : 'Nothing kept yet. memor distills memories from your sessions a little while after they go quiet.';
+    visibleRows(rows, 'memories').forEach(function(m) {
+      var from = m.origin ? agentLabel(m.origin.agent) : '–', when = longAgo(m.created_at);
+      var tr = el('tr');
+      tr.innerHTML = '<td class="gist">' + esc(m.gist) +
+          cellSub([kindLabel(m.type), projectLabel(m.project), from, when].join(' · ')) + '</td>' +
+        '<td class="fold nowrap">' + esc(kindLabel(m.type)) + '</td>' +
+        '<td class="fold truncate" title="' + esc(projectLabel(m.project)) + '">' + esc(projectLabel(m.project)) + '</td>' +
+        '<td class="fold nowrap">' + esc(from) + '</td>' +
+        '<td class="num fold dim">' + when + '</td>' +
+        '<td class="num' + (m.used ? '' : ' dim') + '">' + (m.used ? m.used + '×' : 'not yet') + '</td>';
+      body.appendChild(tr);
+    });
+    appendShowAllRow(body, 'memories', rows.length, 6, function() { renderMemories(rows); });
+  }
+  async function loadMemories() { try { renderMemories(await api('/api/memories?limit=200')); } catch (e) { console.warn(e); } }
+
+  /* ── Evidence renderers ────────────────────────────────── */
   function setLed(id, on) {
     var led = document.getElementById(id);
     if (!led) return;
@@ -1951,6 +2210,26 @@
       }
       return agentLabel(a);
     }).join(', ');
+  }
+
+  // One line that says whether memor is alive. It claims only what it has seen:
+  // an agent that read today is proof, a running service on its own is not.
+  var SERVICES = null;
+  function renderTopStatus() {
+    var out = document.getElementById('top-status');
+    var today = (agentReaders || []).filter(function(r) {
+      return r.agent !== READER_UNATTRIBUTED && r.recalls > 0 && r.days_since_recall != null && r.days_since_recall < 1;
+    }).length;
+    var on = SERVICES && (SERVICES.proxy || SERVICES.hook || SERVICES.daemon);
+    var mark = 'led', word = '', rest = '';
+    if (SERVER_DOWN) { mark = 'led unknown'; word = 'Server not responding'; }
+    else if (!SERVICES || agentReaders === null) { out.textContent = ''; return; }
+    else if (today) {
+      mark = 'led on'; word = 'Working.';
+      rest = (today === 1 ? 'One agent' : today + ' agents') + ' read from it today.';
+    } else if (on) { mark = 'led on'; word = 'Running.'; rest = 'No agent has read from it today.'; }
+    else { word = 'Not running.'; }
+    out.innerHTML = '<span class="' + mark + '"></span>' + word + (rest ? ' <span class="rest">' + rest + '</span>' : '');
   }
 
   function renderProxyStatus(data) {
@@ -2307,18 +2586,32 @@
     renderRecallColumns('trend-chart', data);
   }
 
+  // Agents outside the core list appear once they have been seen.
+  function knowAgents(names) {
+    var before = knownAgents.length;
+    names.forEach(function(a) { if (knownAgents.indexOf(a) === -1) knownAgents.push(a); });
+    if (knownAgents.length !== before) renderTabs();
+  }
+  function learnAgents() {
+    knowAgents((agentReaders || []).filter(function(r) {
+      return r.agent !== READER_UNATTRIBUTED && r.recalls > 0;
+    }).map(function(r) { return r.agent; }));
+  }
+
+  function lastRead(agent) {
+    var r = (agentReaders || []).filter(function(x) { return x.agent === agent; })[0];
+    if (!r || r.days_since_recall == null) return '';
+    return ' · last read ' + longAgo(Date.now() / 1000 - r.days_since_recall * 86400);
+  }
+
   function renderAgentBreakdown(data) {
     var section = document.getElementById('agent-compare-section');
     var grid = document.getElementById('agent-compare');
     grid.innerHTML = '';
-    if (!data || !data.length) { section.style.display = 'none'; return; }
+    data = data || [];
     section.style.display = '';
     var fromData = data.map(function(r) { return r.agent || 'claude'; });
-    knownAgents = CORE_AGENTS.slice();
-    fromData.forEach(function(a) {
-      if (knownAgents.indexOf(a) === -1) knownAgents.push(a);
-    });
-    renderTabs();
+    knowAgents(fromData);
     var top = Math.max.apply(null, data.map(function(r) { return r.recalls; }).concat([1]));
     data.forEach(function(row) {
       var agent = row.agent || 'claude';
@@ -2326,11 +2619,24 @@
       grid.appendChild(meterRow({
         name: agentLabel(agent), share: row.recalls / top, relative: true,
         value: fmt(row.recalls),
-        sub: fmtPct(hitRate) + ' hit · ' + fmtMs(row.avg_latency),
+        sub: fmtPct(hitRate) + ' found something' + lastRead(agent),
         onClick: function() { switchPane(agent); },
       }));
     });
+    // An agent that has never read is listed, not left out: that is the row
+    // worth acting on.
+    CORE_AGENTS.filter(function(a) { return fromData.indexOf(a) === -1; }).forEach(function(a) {
+      grid.appendChild(meterRow({ name: agentLabel(a), share: null, muted: true, value: '0',
+        sub: 'Has never read from it', onClick: function() { switchPane(a); } }));
+    });
   }
+
+  // Writers are recorded by source, readers by agent; say both the same way.
+  function writerLabel(w) {
+    if (w === 'distill' || w === 'promotion') return 'memor’s own notes';
+    return agentLabel(w === 'claude_code' ? 'claude' : w);
+  }
+  function agentList(names) { return (names || []).map(agentLabel).join(', '); }
 
   function renderCrossTool(data) {
     var section = document.getElementById('cross-tool-section');
@@ -2364,8 +2670,8 @@
       var tr = el('tr');
       var graded = (p.judged || 0) > 0;
       tr.innerHTML =
-        '<td>' + esc(p.reader) + '</td>' +
-        '<td>' + esc(p.writer) +
+        '<td>' + esc(agentLabel(p.reader)) + '</td>' +
+        '<td>' + esc(writerLabel(p.writer)) +
           (p.cross_tool ? ' <strong>· cross</strong>' : '') +
           cellSub(fmt(p.used || 0) + ' of ' + fmt(p.judged || 0) + ' used, ' + fmt(p.pending || 0) + ' waiting') + '</td>' +
         '<td class="num fold">' + fmt(p.used || 0) + '</td>' +
@@ -2389,9 +2695,9 @@
     projects.slice(0, 12).forEach(function(p) {
       var tr = el('tr');
       tr.innerHTML =
-        '<td>' + esc(p.project) + cellSub((p.agents || []).join(', ')) + '</td>' +
+        '<td>' + esc(p.project) + cellSub(agentList(p.agents)) + '</td>' +
         '<td class="fold' + (p.shared ? '' : ' dim') + '">' +
-          esc((p.agents || []).join(', ')) + '</td>' +
+          esc(agentList(p.agents)) + '</td>' +
         '<td class="num">' + (p.cross_tool ? fmt(p.cross_tool) : '—') + '</td>' +
         '<td class="num dim">' + fmt(p.same_tool || 0) + '</td>';
       pbody.appendChild(tr);
@@ -2408,6 +2714,10 @@
         'ending as about the memory, so it is shown but not counted against the rate.';
     } else {
       note.textContent = '';
+    }
+    if (data.pairs.some(function(p) { return writerLabel(p.writer) === 'memor’s own notes'; })) {
+      note.textContent += (note.textContent ? ' ' : '') + 'Notes memor distilled itself are counted as same-tool, ' +
+        'whichever agent’s session they came from, so cross-tool is a cautious figure.';
     }
   }
 
@@ -2556,10 +2866,10 @@
       var tr = el('tr', {});
       tr.innerHTML =
         '<td class="truncate main" title="' + esc(row.preview) + '"><span class="clip">' + esc(row.preview) + '</span>' +
-          cellSub((row.project === '_global' ? 'Global' : row.project) + ' · ' + (row.mem_type || row.kind) + ' · ' +
+          cellSub((row.project === '_global' ? 'Global' : row.project) + ' · ' + kindLabel(row.mem_type) + ' · ' +
                   (row.recall_count || 0) + ' recalls, ' + (row.use_count || 0) + ' used, ' + neg + ' rejected') + '</td>' +
         '<td class="fold">' + projLabel + '</td>' +
-        '<td class="fold dim">' + esc(row.mem_type || row.kind) + '</td>' +
+        '<td class="fold dim">' + esc(kindLabel(row.mem_type)) + '</td>' +
         '<td class="num fold">' + (row.recall_count || 0) + '</td>' +
         '<td class="num fold">' + (row.use_count || 0) + '</td>' +
         '<td class="num fold">' + negHtml + '</td>' +
@@ -2920,7 +3230,7 @@
   async function loadProjects() { try { renderProjects(await api('/api/projects')); } catch (e) { console.warn(e); } }
   async function loadEfficiency() { try { renderEfficiency(await api('/api/efficiency')); } catch (e) { console.warn(e); } }
   async function loadSessionEfficiency() { try { renderSessionEfficiency(await api('/api/session-efficiency')); } catch (e) { console.warn(e); } }
-  async function loadHealth() { try { renderHealth(await api('/api/health')); } catch (e) { console.warn(e); } }
+  async function loadHealth() { try { renderHealth(await api('/api/health')); learnAgents(); renderTopStatus(); } catch (e) { console.warn(e); } }
   async function loadTrend() { try { renderTrend(await api('/api/recall-trend?days=30')); } catch (e) { console.warn(e); } }
   async function loadROI() { try { renderROI(await api('/api/roi')); } catch (e) { console.warn(e); } }
   async function loadROITrend() { try { renderROITrend(await api('/api/roi-trend')); } catch (e) { console.warn(e); } }
@@ -2956,7 +3266,7 @@
       renderRecallPill('insufficient_data');
     }
   }
-  async function loadProxyStatus() { try { renderProxyStatus(await api('/api/proxy-status')); } catch (e) { console.warn(e); } }
+  async function loadProxyStatus() { try { SERVICES = await api('/api/proxy-status'); renderProxyStatus(SERVICES); renderTopStatus(); } catch (e) { console.warn(e); } }
   async function loadCrossTool() { try { renderCrossTool(await api('/api/cross-tool')); } catch (e) { console.warn(e); } }
   async function loadSavingsPeriods() {
     try { renderSavingsPeriods(await api('/api/savings-periods?days=365')); }
@@ -3236,33 +3546,25 @@
     }
   }
 
-  // Overview: savings receipt only. Measure owns evidence and ops tables.
-  async function refreshOverview() {
-    await Promise.allSettled([
-      loadHealth(), loadSavingsHero(), loadProxyStatus(), loadOverviewRecallPill(),
-    ]);
-    stampUpdated();
-  }
-
-  async function refreshMeasure() {
-    await Promise.allSettled([
-      loadSummary(), loadProjects(), loadRecalls(), loadAgentBreakdown(), loadCrossTool(),
-      loadEfficiency(), loadSessionEfficiency(), loadTrend(),
-      // In order: the sparkline measures a card that loadROI() reveals.
-      loadROI().then(loadROITrend),
-      loadQuality(), loadProxySavingsByAgent(), loadRecallWorth(), loadRecallBaseline(),
-      loadCompression(), loadSavingsPeriods(),
-    ]);
-    stampUpdated();
-  }
+  // Every page carries the status line and the banner.
+  function loadStatus() { return Promise.allSettled([loadHealth(), loadProxyStatus()]); }
 
   async function refresh() {
-    if (activePane === 'overview') await refreshOverview();
-    else if (activePane === 'measure') await refreshMeasure();
-    else if (activePane === 'provenance') await loadProvenance(document.getElementById('prov-project').value);
-    else {
-      await loadAgentPane(activePane);
-    }
+    var pane = activePane, jobs = [loadStatus()];
+    if (pane === 'overview') jobs.push(loadHelped());
+    else if (pane === 'measure') {
+      jobs.push(loadSavingsHero(), loadOverviewRecallPill(), loadProjects(), loadRecalls(),
+        loadSummary(), loadEfficiency(), loadSessionEfficiency(), loadTrend(),
+        // In order: the sparkline measures a card that loadROI() reveals.
+        loadROI().then(loadROITrend),
+        loadRecallWorth(), loadRecallBaseline(), loadCompression(), loadSavingsPeriods());
+    } else if (pane === 'provenance') {
+      jobs.push(loadMemories(), loadQuality(), loadProvenance(document.getElementById('prov-project').value));
+    } else if (pane === 'agents') {
+      jobs.push(jobs[0].then(loadAgentBreakdown), loadProxySavingsByAgent(), loadCrossTool());
+    } else jobs.push(loadAgentPane(pane));
+    await Promise.allSettled(jobs);
+    stampUpdated();
   }
 
   document.querySelectorAll('th.sortable').forEach(function(th) {
@@ -3300,12 +3602,39 @@
     });
   });
 
+  function jumpTo(id) {
+    document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  document.querySelectorAll('[data-jump]').forEach(function(b) {
+    b.addEventListener('click', function() { jumpTo(b.dataset.jump); });
+  });
+  document.querySelectorAll('[data-go]').forEach(function(b) {
+    b.addEventListener('click', function() { switchPane(b.dataset.go); });
+  });
+
+  // Evergreen is the default whatever the system is set to; Daylight is a choice.
+  function markTheme() {
+    var now = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    document.querySelectorAll('[data-theme-choice]').forEach(function(b) {
+      b.setAttribute('aria-pressed', b.dataset.themeChoice === now ? 'true' : 'false');
+    });
+  }
+  document.querySelectorAll('[data-theme-choice]').forEach(function(b) {
+    b.addEventListener('click', function() {
+      if (b.dataset.themeChoice === 'light') document.documentElement.dataset.theme = 'light';
+      else delete document.documentElement.dataset.theme;
+      try { localStorage.setItem('memor.dashboard.theme', b.dataset.themeChoice); } catch (e) {}
+      markTheme();
+    });
+  });
+  markTheme();
+
   activePane = readStoredPane();
   renderTabs();
   bindHeroRateEdit();
   var recallPill = document.getElementById('hero-recall-pill');
   if (recallPill) {
-    recallPill.addEventListener('click', function() { switchPane('measure'); });
+    recallPill.addEventListener('click', function() { jumpTo('recall-worth-panel'); });
   }
   window.addEventListener('hashchange', function() {
     var id = (location.hash || '').replace(/^#/, '') || 'overview';
