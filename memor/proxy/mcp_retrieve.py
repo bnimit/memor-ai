@@ -1,6 +1,6 @@
 """MCP server exposing memor's memory to agents that cannot use a recall hook.
 
-Three tools, all read-only:
+Four tools, all read-only:
 
 * ``memor_retrieve`` -- fetch a CCR blob by id, for the compression path.
 * ``memor_recall`` -- search memory. This is the only way into agents whose
@@ -9,6 +9,7 @@ Three tools, all read-only:
   never hand memories back to the prompt. A tool the model calls itself is the
   channel that remains.
 * ``memor_get`` -- open one recalled memory in full, by the ref recall printed.
+* ``memor_sessions`` -- list past sessions, search one's wording, or digest one.
 """
 import json
 import os
@@ -221,6 +222,46 @@ def handle_tools_list() -> dict:
                 },
             },
             {
+                "name": "memor_sessions",
+                "description": (
+                    "Browse past sessions, for what a topic search cannot answer: "
+                    "which sessions there were, what one was about, or where an exact "
+                    "string was said. With no `session` it lists them, newest first, "
+                    "each with its opening message. With `session` it gives a digest "
+                    "of that one, or with `find` too, every message containing it."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "session": {
+                            "type": "string",
+                            "description": "A session id, or a ref from it",
+                        },
+                        "find": {
+                            "type": "string",
+                            "description": "Exact wording to look for, ignoring case",
+                        },
+                        "project": {
+                            "type": "string",
+                            "description": "List only this project (default: all)",
+                        },
+                        "agent": {
+                            "type": "string",
+                            "description": "List only this agent, such as codex",
+                        },
+                        "since": {
+                            "type": "string",
+                            "description": "A date (2026-12-01) or an age (7d, 12h)",
+                        },
+                        "until": {"type": "string", "description": "As since; inclusive"},
+                        "limit": {
+                            "type": "integer",
+                            "description": "Sessions to list (default 15, at most 100)",
+                        },
+                    },
+                },
+            },
+            {
                 "name": "memor_retrieve",
                 "description": "Retrieve the full original content for a CCR blob by ID",
                 "inputSchema": {
@@ -278,6 +319,18 @@ def handle_tools_call(name: str, arguments: dict, store: SqliteStore) -> dict:
                             offset=_int(arguments.get("offset"), 0))
         except Exception as exc:  # never fail the agent's tool call
             text = f"memor: could not open {ref} ({type(exc).__name__})."
+        return {"content": [{"type": "text", "text": text}]}
+
+    if name == "memor_sessions":
+        from memor.sessions import DEFAULT_LIMIT, browse
+
+        given = {k: str((arguments or {}).get(k) or "").strip()
+                 for k in ("session", "find", "project", "agent", "since", "until")}
+        try:
+            text = browse(store, **given,
+                          limit=_int((arguments or {}).get("limit"), DEFAULT_LIMIT))
+        except Exception as exc:  # never fail the agent's tool call
+            text = f"memor: could not browse sessions ({type(exc).__name__})."
         return {"content": [{"type": "text", "text": text}]}
 
     if name != "memor_retrieve":

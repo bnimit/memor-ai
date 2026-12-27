@@ -91,6 +91,8 @@ MCP TOOLS
   memor uninstall-mcp --all        Remove them again
 
 SESSIONS
+  memor sessions                   List past sessions (--project, --agent, --since)
+  memor sessions <id>              What one was about (--find TEXT: where it was said)
   memor check-turns <file>         Check a session file written for ~/.memor/turns
 
 CURSOR
@@ -153,6 +155,29 @@ def query(text: str, project: str = typer.Option(None), db: str = typer.Option(s
         typer.echo(f"[{h.score:.3f}] {h.artifact.id} :: {h.artifact.text[:100]}")
     typer.echo(f"-- {len(trace.hits)} hits, {trace.latency_ms:.1f}ms, "
                f"{sum(h.artifact.token_count for h in trace.hits)} tokens")
+
+@app.command("sessions")
+def sessions_cmd(
+    session: str = typer.Argument("", help="A session id or ref, to digest it"),
+    find: str = typer.Option("", help="Exact wording to look for"),
+    project: str = typer.Option("", help="List only this project"),
+    agent: str = typer.Option("", help="List only this agent"),
+    since: str = typer.Option("", help="A date (2026-12-01) or an age (7d, 12h)"),
+    until: str = typer.Option("", help="As --since; the day is included"),
+    limit: int = typer.Option(15, help="Sessions to list, at most 100"),
+    db: str = typer.Option(str(Path.home() / ".memor" / "memor.db")),
+):
+    """List past sessions, digest one, or find exact wording in them."""
+    from memor.sessions import browse
+    from memor.store.sqlite_store import SqliteStore, read_dim
+
+    path = _db_path(db)
+    if not Path(path).exists():
+        typer.echo("memor: no memory store yet.")
+        return
+    typer.echo(browse(SqliteStore(path, dim=read_dim(path, 384)), session=session, find=find,
+                      project=project, agent=agent, since=since, until=until, limit=limit))
+
 
 @app.command("check-turns")
 def check_turns(path: str = typer.Argument(..., help="A .jsonl file of turns")):
