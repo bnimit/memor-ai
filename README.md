@@ -770,7 +770,7 @@ Opens on whether memor is helping: how often an agent used something it already 
 - **Memories.** Every memory as one readable line, with its project, the agent it came from and how often it has been used, plus which ones earn their place and a graph tracing each back to its session
 - **Evidence.** Service status, lifetime tokens saved with a dollar estimate priced per model, savings by day / week / month and by model, compression, whether recall reduces work, and recent recalls
 - **Agents.** Which agents read memory, how long any has been silent, what each one saved, whether memory carries between them, and a page for each (Claude, Cursor, Codex, Copilot, Kimi, Goose, jcode)
-- **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in). Models memor has no price for use the flat rate you set on Evidence; add or correct rates in `~/.memor/config.json`:
+- **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in, checked against Anthropic's price list on 27 December 2026). Only input counts, because memor shortens prompts, not answers. Models memor has no price for, including any newer than this list, use the flat rate you set on Evidence; add or correct rates in `~/.memor/config.json`:
 
   ```json
   {"model_prices": {"gpt-5.5": {"input": 1.25, "cache_read": 0.125}}}

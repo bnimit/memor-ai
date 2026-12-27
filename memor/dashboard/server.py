@@ -362,8 +362,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
             "weekly": periods["weekly"],
             "monthly": periods["monthly"],
             "note": (
-                "Priced at each model's first-party list input rate; models "
-                "memor has no price for use your flat rate. Estimates, not an "
+                "Priced at each model's first-party list input rate, because "
+                "memor keeps tokens out of prompts; output is not counted. "
+                "Models memor has no price for use your flat rate. Estimates, not an "
                 "invoice: cloud resellers price differently, and most resends "
                 "of a saved token are cache reads, worth the lower floor. Set "
                 "model_prices in ~/.memor/config.json to correct a rate."

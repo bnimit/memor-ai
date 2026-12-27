@@ -6,6 +6,10 @@ the models memor serves, so a flat rate overstates savings on Haiku and
 understates them on Fable. Each ledger row now records its model, and this
 table prices it.
 
+memor keeps tokens out of prompts, so what it saves is input. Output prices
+are higher and play no part here: pricing a saved token as output would
+overstate it fivefold on every Claude model.
+
 Two rates bound the value of a token kept out of a prompt:
 
 * **input**: the list price of an uncached input token. This is what the
@@ -33,14 +37,18 @@ from dataclasses import dataclass
 CONFIG_KEY = "model_prices"
 
 #: List prices in USD per million tokens: (input, cache read). First-party
-#: Claude API, as of October 2026. Matched by prefix, longest first, so a dated
-#: id ("claude-sonnet-4-5-20250929") finds its family and "claude-opus-4"
-#: does not swallow "claude-opus-4-5".
+#: Claude API, checked 27 December 2026 against
+#: https://platform.claude.com/docs/en/about-claude/pricing. Matched by prefix,
+#: so a dated id ("claude-sonnet-4-5-20250929") finds its release; a release
+#: missing here is left unpriced (see ``_NEWER_RELEASE``).
 _LIST_PRICES: dict[str, tuple[float, float]] = {
+    "claude-fable-5-2": (8.0, 0.20),
+    "claude-mythos-5-2": (8.0, 0.20),
     "claude-fable-5-1": (10.0, 0.25),
     "claude-mythos-5-1": (10.0, 0.25),
     "claude-fable-5": (10.0, 1.0),
     "claude-mythos-5": (10.0, 1.0),
+    "claude-opus-5-6": (4.0, 0.20),
     "claude-opus-5-5": (4.0, 0.20),
     "claude-opus-5": (5.0, 0.50),
     "claude-opus-4-8": (5.0, 0.50),
@@ -49,7 +57,8 @@ _LIST_PRICES: dict[str, tuple[float, float]] = {
     "claude-opus-4-5": (5.0, 0.50),
     "claude-opus-4-1": (15.0, 1.50),
     "claude-opus-4": (15.0, 1.50),
-    "claude-sonnet-5-5": (2.0, 0.20),
+    "claude-sonnet-5-6": (2.0, 0.10),
+    "claude-sonnet-5-5": (2.0, 0.10),
     "claude-sonnet-5": (2.0, 0.20),
     "claude-sonnet-4-6": (3.0, 0.30),
     "claude-sonnet-4-5": (3.0, 0.30),
@@ -58,6 +67,11 @@ _LIST_PRICES: dict[str, tuple[float, float]] = {
     "claude-haiku-5-5": (0.10, 0.01),
     "claude-haiku-4-5": (1.0, 0.10),
 }
+
+#: What follows a listed id when the model is a later release of it: "-6" after
+#: "claude-opus-5". Dates have eight digits, so they do not match. Without this
+#: Opus 5.6 was priced as Opus 5, a quarter too high.
+_NEWER_RELEASE = re.compile(r"-\d{1,2}(?!\d)")
 
 #: Routing prefixes that name where a model is served, not which model it is:
 #: "anthropic/claude-..." (gateways), "us.anthropic.claude-..." (Bedrock).
@@ -122,10 +136,13 @@ def _config_prices() -> dict[str, tuple[float, float]]:
     return prices
 
 
-def _match(name: str, table: dict[str, tuple[float, float]]) -> tuple[float, float] | None:
+def _match(name: str, table: dict[str, tuple[float, float]], *,
+           same_release: bool = False) -> tuple[float, float] | None:
     for prefix in sorted(table, key=len, reverse=True):
         if prefix and (name == prefix or name.startswith(prefix + "-")
                        or name.startswith(prefix + "@")):
+            if same_release and _NEWER_RELEASE.match(name, len(prefix)):
+                return None
             return table[prefix]
     return None
 
@@ -143,7 +160,7 @@ def price_for(model, *, overrides: dict[str, tuple[float, float]] | None = None)
     hit = _match(name, config)
     if hit is not None:
         return ModelPrice(hit[0], hit[1], "config")
-    hit = _match(name, _LIST_PRICES)
+    hit = _match(name, _LIST_PRICES, same_release=True)
     if hit is not None:
         return ModelPrice(hit[0], hit[1], "list")
     return None
