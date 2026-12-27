@@ -85,6 +85,11 @@ EVALUATION
   memor request-anatomy                Where a request's tokens go, and the ceiling
   memor eval-proxy                     Proxy compression benchmark (release gate)
 
+MCP TOOLS
+  memor install-mcp --all          Let every agent found search and open memories
+  memor install-mcp --agent <name> Just one of them
+  memor uninstall-mcp --all        Remove them again
+
 CURSOR
   memor install-proxy --agent cursor   Memory + Shell hooks + BYOK proxy
     --yes                              Accept prompts without asking
@@ -1280,62 +1285,78 @@ def _prompt_agent() -> str:
         typer.echo(f"Invalid choice. Enter 1-{n}.")
 
 
-def install_mcp_jcode(mcp_path: Path, server_bin: str) -> bool:
-    """Register memor's MCP server in jcode's mcp.json. True if changed.
+def _mcp_targets(agent: str | None, every: bool) -> list[str]:
+    from memor.mcp_install import MCP_AGENTS, detected_agents
 
-    jcode's hooks are observers and cannot inject context, so a tool the model
-    calls itself is the only way memories reach a jcode turn. Other servers in
-    the file are left untouched, and re-running only rewrites memor's entry.
-    """
-    data: dict = {}
-    if mcp_path.exists():
-        try:
-            data = json.loads(mcp_path.read_text() or "{}")
-        except json.JSONDecodeError:
-            # Never destroy a config we cannot parse.
-            return False
-    servers = data.setdefault("servers", {})
-    # Stamp who is calling, so recalls served over MCP are attributed to this
-    # agent in the dashboard rather than to a default.
-    entry = {"command": server_bin, "args": [], "env": {"MEMOR_HOOK_AGENT": "jcode"}}
-    if servers.get("memor") == entry:
-        return False
-    servers["memor"] = entry
-    mcp_path.parent.mkdir(parents=True, exist_ok=True)
-    mcp_path.write_text(json.dumps(data, indent=2) + "\n")
-    return True
+    if every:
+        found = detected_agents()
+        if not found:
+            typer.echo("No supported agent found on this machine.", err=True)
+            raise typer.Exit(1)
+        return found
+    if agent is None or agent.lower() not in MCP_AGENTS:
+        problem = "Name an agent with --agent, or use --all." if agent is None \
+            else f"Unknown agent '{agent}'."
+        typer.echo(f"{problem} Agents: {', '.join(MCP_AGENTS)}", err=True)
+        raise typer.Exit(1)
+    return [agent.lower()]
 
 
 @app.command("install-mcp")
-def install_mcp(agent: str = typer.Option(
-        "jcode", help="Agent to register memor's MCP server with (jcode)")):
-    """Give an agent a memor_recall tool, for agents whose hooks cannot inject.
+def install_mcp(
+    agent: str | None = typer.Option(None, help="Agent to give memor's tools to"),
+    every: bool = typer.Option(False, "--all", help="Every agent found on this machine"),
+):
+    """Give agents memor_recall, memor_get and memor_retrieve as MCP tools.
 
-    jcode's hooks are fire-and-forget observers: they can trigger ingest but
-    their stdout is discarded, so they can never hand memories back to a
-    prompt. Registering memor as an MCP server gives the model a tool it can
-    call for itself, which is the remaining channel.
+    Hooks push memories at the start of a prompt; these let the model search
+    and open them itself. Works without the proxy. For jcode, whose hooks
+    cannot inject, it is the only way memories arrive.
     """
-    import shutil
+    from memor.mcp_install import MCP_AGENTS, install
 
-    if agent.lower() != "jcode":
-        typer.echo(f"Unsupported agent '{agent}'. Supported: jcode", err=True)
+    failed = False
+    for name in _mcp_targets(agent, every):
+        label = MCP_AGENTS[name].label
+        try:
+            results = install(name)
+        except Exception as exc:  # one bad config must not stop the others
+            failed = True
+            typer.echo(f"{label}: not registered. {exc}", err=True)
+            continue
+        for path, changed in results:
+            typer.echo(f"{label}: {'registered in' if changed else 'already in'} {path}")
+        if any(changed for _, changed in results):
+            typer.echo(f"  {MCP_AGENTS[name].note}")
+    if failed:
         raise typer.Exit(1)
 
-    server_bin = shutil.which("memor-retrieve-mcp")
-    if not server_bin:
-        typer.echo("Error: 'memor-retrieve-mcp' not found on PATH.", err=True)
-        raise typer.Exit(1)
 
-    mcp_path = Path.home() / ".jcode" / "mcp.json"
-    changed = install_mcp_jcode(mcp_path, server_bin)
-    if changed:
-        typer.echo(f"Registered memor MCP server: {server_bin}")
-        typer.echo(f"Config updated: {mcp_path}")
-    else:
-        typer.echo(f"Already registered in {mcp_path}")
-    typer.echo()
-    typer.echo("Restart jcode, then the model can call `memor_recall` and `memor_get`.")
+@app.command("uninstall-mcp")
+def uninstall_mcp(
+    agent: str | None = typer.Option(None, help="Agent to remove memor's tools from"),
+    every: bool = typer.Option(False, "--all", help="Every agent found on this machine"),
+):
+    """Remove memor's MCP server from agents, leaving their other servers."""
+    from memor.config import is_proxy_agent
+    from memor.mcp_install import MCP_AGENTS, uninstall
+
+    failed = False
+    for name in _mcp_targets(agent, every):
+        label = MCP_AGENTS[name].label
+        try:
+            results = uninstall(name)
+        except Exception as exc:
+            failed = True
+            typer.echo(f"{label}: not removed. {exc}", err=True)
+            continue
+        for path, changed in results:
+            typer.echo(f"{label}: {'removed from' if changed else 'was not in'} {path}")
+        if is_proxy_agent(name):
+            typer.echo("  Its proxy is still on, so it can no longer fetch the "
+                       "originals of results memor shortens.")
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command("install-hook")
@@ -2263,7 +2284,7 @@ def check_registrations(home: Path | None = None) -> list[str]:
         problems.append(
             "memor's MCP server is in ~/.claude/settings.json, which Claude "
             "Code does not read MCP servers from. "
-            "Fix: memor install-proxy --agent claude")
+            "Fix: memor install-mcp --agent claude")
     return problems
 
 

@@ -526,8 +526,8 @@ Both paths write to the same recall ledger, including recalls that return nothin
 | **Kimi CLI** | Yes | Yes, `memor install-proxy --agent kimi` |
 | **Goose** | Yes | Yes, `memor install-proxy --agent goose` (auto-detects common Desktop custom providers like `custom_deepseek`; use `--upstream-url` if yours is custom) |
 | **Jcode** | Ingest via hooks; recall via MCP, `memor install-hook --agent jcode` then `memor install-mcp --agent jcode` | Yes, via a `PATH` shim, see [Jcode compression](#jcode-compression) |
-| **Cline** | No | Yes, `memor install-proxy --agent cline` |
-| **OpenCode** | No | Yes, `memor install-proxy --agent opencode` |
+| **Cline** | On request, `memor install-mcp --agent cline` | Yes, `memor install-proxy --agent cline` |
+| **OpenCode** | On request, `memor install-mcp --agent opencode` | Yes, `memor install-proxy --agent opencode` |
 
 ### Jcode compression
 
@@ -570,8 +570,33 @@ which returns the full text, whether it has since been replaced or disputed,
 and the messages around it in the original session. Only what memor stored can
 be shown: messages, not tool output.
 
-The MCP server is registered by `memor install-proxy --agent claude`,
-`memor install-proxy --agent codex` and `memor install-mcp --agent jcode`.
+### MCP tools for every agent
+
+Hooks push memories in at the start of a prompt. The MCP server lets the model
+search (`memor_recall`) and open (`memor_get`) memories itself, part-way
+through a task. It needs no proxy:
+
+```bash
+memor install-mcp --all              # every agent found on this machine
+memor install-mcp --agent opencode   # or just one
+memor uninstall-mcp --all            # take it out again
+```
+
+| Agent | File |
+|-------|------|
+| `claude` | `~/.claude.json` |
+| `codex` | `~/.codex/config.toml` |
+| `cursor` | `~/.cursor/mcp.json` |
+| `copilot` | `~/.copilot/mcp-config.json` |
+| `kimi` | `~/.kimi-code/mcp.json`, and `~/.kimi/mcp.json` for the older kimi-cli |
+| `goose` | `~/.config/goose/config.yaml` |
+| `jcode` | `~/.jcode/mcp.json` |
+| `cline` | `~/.cline/data/settings/cline_mcp_settings.json`, and the VS Code or Cursor extension's own file |
+| `opencode` | `~/.config/opencode/opencode.json` |
+
+Your other servers are left alone, and a file memor cannot rewrite safely (one
+with comments, say) is reported and not touched. Removing the proxy leaves a
+registration made this way in place.
 
 ### Hook install details
 
@@ -728,6 +753,10 @@ memor install-hook                   Install hook + download model (interactive 
 memor install-proxy                  Install local proxy for token savings
   --agent claude|codex|goose|kimi|cursor|cline|opencode
 memor uninstall-proxy                Restore original agent config
+memor install-mcp --all              Let every agent found search and open memories
+  --agent NAME                       Just one: claude, codex, cursor, copilot, kimi,
+                                     goose, jcode, cline or opencode
+memor uninstall-mcp                  Remove those tools again (--all or --agent)
 memor proxy                          Run proxy server in foreground (localhost:8421)
 memor install-cursor-compress-hooks  Cursor Shell output compression (subscription)
 memor uninstall-cursor-compress-hooks

@@ -31,6 +31,11 @@ All notable changes to this project will be documented in this file.
 - **The proxy shortened the originals it was asked for.** A long
   `memor_retrieve` result was compressed again into the same marker, so the
   agent never got the text. Results of memor's own tools now pass untouched.
+- **Removing a proxy could remove or revive memor's MCP registration**, because
+  it restores the agent's whole config file. The registration now follows what
+  you last asked for.
+- **The MCP server replied to notifications and to methods it does not have**
+  as if they had succeeded. It now follows JSON-RPC, and answers `ping`.
 - **The dashboard warned about a proxy that was merely quiet.** The banner
   appeared after two idle days, titled "Getting Started", and could not be
   closed. It now appears only when something is broken (agents are routed to a
@@ -44,6 +49,10 @@ All notable changes to this project will be documented in this file.
 
 **Added**
 
+- **`memor install-mcp` covers every agent**: Claude Code, Codex, Cursor,
+  Copilot, Kimi, Goose, Jcode, Cline and OpenCode, by name or with `--all` for
+  those found on the machine. The proxy is not needed. `memor uninstall-mcp`
+  reverses it. An agent must now be named; it used to default to jcode.
 - **`memor_get`, an MCP tool that opens one recalled memory in full**, with the
   messages around it, or the messages a distilled memory was made from. Every
   recalled memory now prints the `ref` it takes.

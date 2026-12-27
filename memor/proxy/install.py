@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -408,6 +409,18 @@ def uninstall_agent_proxy(agent: str) -> None:
     if handler is None:
         raise ValueError(f"Unknown agent: {agent}")
     handler.uninstall()
+    _sync_mcp(agent)
+
+
+def _sync_mcp(agent: str) -> None:
+    """Never raises: the proxy is already uninstalled by the time this runs."""
+    from memor.mcp_install import sync_after_proxy_uninstall
+
+    try:
+        sync_after_proxy_uninstall(agent)
+    except Exception as exc:
+        print(f"memor: could not update {agent}'s MCP registration: {exc}",
+              file=sys.stderr)
 
 
 def _strip_memor_proxy_urls(agent: str, port: int) -> str:
@@ -449,6 +462,7 @@ def failover_proxy_agents(reason: str = "") -> list[str]:
                 continue
             if backup_path.exists():
                 handler.uninstall()
+                _sync_mcp(agent)
                 lines.append(f"{agent}: restored config from backup; proxy flag cleared")
             else:
                 detail = handler.strip(port)
@@ -472,7 +486,11 @@ def _claude_user_config_path() -> Path:
 
 
 def _write_json_atomic(path: Path, data: dict) -> None:
-    """Replace a JSON file whole, keeping its permissions.
+    _write_text_atomic(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    """Replace a config file whole, keeping its permissions.
 
     ``~/.claude.json`` also holds Claude Code's own state, so a half-written
     file would cost the user far more than an MCP entry.
@@ -482,7 +500,7 @@ def _write_json_atomic(path: Path, data: dict) -> None:
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+            fh.write(text)
         if target.exists():
             shutil.copymode(target, tmp)
         os.replace(tmp, target)
@@ -534,6 +552,20 @@ def register_mcp_claude() -> None:
     _drop_mcp_entry(Path.home() / ".claude" / "settings.json")
 
 
+def unregister_mcp_codex() -> None:
+    """Remove memor's table, and any sub-table, from Codex's config.toml."""
+    config_path = Path.home() / ".codex" / "config.toml"
+    if not config_path.exists():
+        return
+    kept, ours = [], False
+    for line in config_path.read_text().splitlines():
+        if line.strip().startswith("["):
+            ours = re.match(r"\[mcp_servers\.memor_retrieve[.\]]", line.strip()) is not None
+        if not ours:
+            kept.append(line)
+    _write_text_atomic(config_path, "\n".join(kept).rstrip("\n") + "\n")
+
+
 def register_mcp_codex() -> None:
     """Register memor_retrieve MCP server in Codex config.toml.
 
@@ -581,7 +613,7 @@ def register_mcp_codex() -> None:
             else:
                 new_lines.append(line)
 
-        config_text = "\n".join(new_lines)
+        config_text = "\n".join(new_lines) + "\n"
         if _CODEX_MCP_ENV_LINE not in config_text:
             config_text = config_text.replace(
                 "[mcp_servers.memor_retrieve]",

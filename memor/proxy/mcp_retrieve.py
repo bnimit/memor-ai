@@ -325,7 +325,12 @@ def main():
             method = request.get("method")
             params = request.get("params", {})
             req_id = request.get("id")
-            
+
+            # A notification carries no id and expects no reply; a strict
+            # client treats one as a protocol error.
+            if "id" not in request:
+                continue
+
             if method == "initialize":
                 result = handle_initialize()
             elif method == "tools/list":
@@ -334,11 +339,14 @@ def main():
                 name = params.get("name")
                 arguments = params.get("arguments", {})
                 result = handle_tools_call(name, arguments, store)
-            elif method in ("notifications/initialized", "initialized"):
-                # A notification carries no id and expects no reply.
-                continue
+            elif method == "ping":
+                result = {}
             else:
-                result = {"error": f"Unknown method: {method}"}
+                print(json.dumps({
+                    "jsonrpc": "2.0", "id": req_id,
+                    "error": {"code": -32601, "message": f"Method not found: {method}"},
+                }), flush=True)
+                continue
             
             response = {
                 "jsonrpc": "2.0",
