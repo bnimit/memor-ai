@@ -254,6 +254,16 @@ def rrf_fuse(ranked_lists: list[list[str]], k: int = RRF_K) -> dict[str, float]:
     return scores
 
 
+def _normalized(value: float, low: float, spread: float) -> float:
+    """Min-max position in the pool. With no spread, everything ties for best.
+
+    A lone candidate used to come out at 0.0, the score of the worst in a
+    pool, and fell just under recall's threshold: a project with one relevant
+    memory answered nothing. It has already passed the cosine gate.
+    """
+    return (value - low) / spread if spread > 0 else 1.0
+
+
 class Retriever:
     def __init__(self, store: MemoryStore, embedder: Embedder, *,
                  k: int = 8, recency_weight: float = 0.25,
@@ -349,7 +359,7 @@ class Retriever:
         fused = rrf_fuse([[a.id for a, _ in dense], [a.id for a, _ in lexical]])
         rel_vals = list(fused.values())
         rel_min = min(rel_vals) if rel_vals else 0.0
-        rel_range = ((max(rel_vals) - rel_min) if rel_vals else 1.0) or 1.0
+        rel_range = (max(rel_vals) - rel_min) if rel_vals else 0.0
 
         if hasattr(self.store, 'get_quality_and_validity'):
             qv = self.store.get_quality_and_validity(list(arts_by_id))
@@ -366,7 +376,7 @@ class Retriever:
         use_supersession = supersession_action_enabled()
 
         for aid, a in arts_by_id.items():
-            norm_rel = (fused.get(aid, 0.0) - rel_min) / rel_range
+            norm_rel = _normalized(fused.get(aid, 0.0), rel_min, rel_range)
 
             age_days = (now - a.created_at) / 86400
             hl = half_life_days(a) if use_type_halflife else RECENCY_HALF_LIFE_DAYS
@@ -500,11 +510,11 @@ class Retriever:
         quality = self.store.get_quality_scores(list(arts)) if hasattr(self.store, 'get_quality_scores') else {}
         active_fused = [fused[mid] for mid in arts]
         rel_min = min(active_fused)
-        rel_range = (max(active_fused) - rel_min) or 1.0
+        rel_range = max(active_fused) - rel_min
 
         hits = []
         for mid, a in arts.items():
-            norm_rel = (fused.get(mid, 0.0) - rel_min) / rel_range
+            norm_rel = _normalized(fused.get(mid, 0.0), rel_min, rel_range)
             age_days = (now - a.created_at) / 86400
             recency = math.exp(-0.693 * age_days / RECENCY_HALF_LIFE_DAYS)
             kind_boost = KIND_WEIGHTS.get(a.kind, 1.0) - 1.0

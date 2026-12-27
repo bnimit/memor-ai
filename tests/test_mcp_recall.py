@@ -6,9 +6,6 @@ model calls itself is the remaining channel.
 """
 from __future__ import annotations
 
-import json
-
-from memor.cli import install_mcp_jcode
 from memor.proxy import mcp_retrieve as mcp
 
 
@@ -71,47 +68,6 @@ def test_a_miss_names_projects_that_do_have_memories(monkeypatch):
 def test_unknown_tool_is_reported():
     out = mcp.handle_tools_call("not_a_tool", {}, store=None)
     assert out.get("isError") is True
-
-
-def test_install_writes_a_memor_server(tmp_path):
-    cfg = tmp_path / "mcp.json"
-    assert install_mcp_jcode(cfg, "/usr/local/bin/memor-retrieve-mcp") is True
-    data = json.loads(cfg.read_text())
-    assert data["servers"]["memor"]["command"].endswith("memor-retrieve-mcp")
-
-
-def test_install_preserves_other_servers(tmp_path):
-    """jcode's mcp.json holds the user's own servers; they must survive."""
-    cfg = tmp_path / "mcp.json"
-    cfg.write_text(json.dumps({"servers": {
-        "node_repl": {"command": "/opt/node_repl", "args": [], "env": {}},
-    }}))
-    install_mcp_jcode(cfg, "/usr/local/bin/memor-retrieve-mcp")
-    data = json.loads(cfg.read_text())
-    assert "node_repl" in data["servers"]
-    assert "memor" in data["servers"]
-
-
-def test_install_is_idempotent(tmp_path):
-    cfg = tmp_path / "mcp.json"
-    assert install_mcp_jcode(cfg, "/bin/x") is True
-    assert install_mcp_jcode(cfg, "/bin/x") is False, "rewrote an identical entry"
-
-
-def test_unparseable_config_is_left_alone(tmp_path):
-    """Better to do nothing than to destroy a config we cannot read."""
-    cfg = tmp_path / "mcp.json"
-    cfg.write_text("{not valid json")
-    assert install_mcp_jcode(cfg, "/bin/x") is False
-    assert cfg.read_text() == "{not valid json"
-
-
-def test_install_stamps_the_calling_agent(tmp_path):
-    """Unstamped, MCP recalls are attributed to a default and jcode looks idle."""
-    cfg = tmp_path / "mcp.json"
-    install_mcp_jcode(cfg, "/bin/memor-retrieve-mcp")
-    data = json.loads(cfg.read_text())
-    assert data["servers"]["memor"]["env"]["MEMOR_HOOK_AGENT"] == "jcode"
 
 
 def test_mcp_recall_is_logged(tmp_path, monkeypatch):

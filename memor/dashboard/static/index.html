@@ -137,8 +137,11 @@
     padding: 18px 28px; margin-bottom: 28px;
   }
   .banner strong { flex: 0 0 auto; }
-  .banner p { flex: 1 1 32ch; max-width: 90ch; }
+  .banner p { flex: 0 1 90ch; }
   .banner code { font-weight: 600; }
+  .banner-dismiss { min-height: 32px; margin: -4px 0 -4px auto; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; }
+  .banner-dismiss:hover { text-decoration-thickness: 2px; }
+  .banner :focus-visible { outline-color: var(--on-warn); }
 
   /* ── Marks: state is a shape as well as a colour ───────── */
   .led, .badge::before, .key::before {
@@ -449,9 +452,10 @@
     .meter { grid-template-columns: minmax(0, 1fr) auto; }
     .meter .bar { grid-column: 1 / -1; grid-row: 2; }
     .meter .sub { grid-column: 1 / -1; }
-    .pill, .seg button, .foot .pill, .show-all-btn, .text-btn, .filter-pill button { min-height: 44px; }
+    .pill, .seg button, .foot .pill, .show-all-btn, .text-btn, .banner-dismiss, .filter-pill button { min-height: 44px; }
     .page-head .pills { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--edge) * -1); padding: 2px var(--edge); scrollbar-width: none; max-width: 100vw; }
     .page-head .pill { flex: none; }
+    .banner-dismiss { margin-left: 0; }
     .control { height: 44px; }
     .controls .note { margin-left: 4px; }
     #hero-rate-btn::after { inset: -12px -8px; }
@@ -490,6 +494,7 @@
   <div id="banner" class="banner" role="alert">
     <strong id="banner-title">Getting started</strong>
     <p id="banner-msg">No data yet. Run <code>memor service install</code> to start the daemon.</p>
+    <button type="button" id="banner-dismiss" class="banner-dismiss">Dismiss</button>
   </div>
 
 
@@ -2228,6 +2233,7 @@
       mark = 'led on'; word = 'Working.';
       rest = (today === 1 ? 'One agent' : today + ' agents') + ' read from it today.';
     } else if (on) { mark = 'led on'; word = 'Running.'; rest = 'No agent has read from it today.'; }
+    else if (SERVICES.hook_installed) { mark = 'led on'; word = 'Ready.'; rest = 'No agent has read from it today.'; }
     else { word = 'Not running.'; }
     out.innerHTML = '<span class="' + mark + '"></span>' + word + (rest ? ' <span class="rest">' + rest + '</span>' : '');
   }
@@ -2237,12 +2243,14 @@
     var hookOn = !!data.hook;
     var daemonOn = !!data.daemon;
     setLed('led-proxy', proxyOn);
-    setLed('led-hook', hookOn);
+    // Its helper exits when idle and restarts on demand: installed is ready.
+    var hookReady = hookOn || !!data.hook_installed;
+    setLed('led-hook', hookReady);
     setLed('led-daemon', daemonOn);
     document.getElementById('status-proxy').textContent = proxyOn
       ? (data.mode === 'compress' ? 'Compress' : 'On')
       : 'Off';
-    document.getElementById('status-hook').textContent = hookOn ? 'On' : 'Off';
+    document.getElementById('status-hook').textContent = hookOn ? 'On' : (hookReady ? 'Ready' : 'Off');
     document.getElementById('status-daemon').textContent = daemonOn ? 'On' : 'Off';
 
     var agents = data.proxy_agents || {};
@@ -2998,30 +3006,15 @@
                      function() { renderRecalls(recallRows); });
   }
 
-  //: A compression path that has recorded nothing for this long is treated as
-  //: stopped rather than quiet. Two days is past a weekend of light use but
-  //: well inside the fortnight this machine spent with its services down and
-  //: nothing on the dashboard saying so.
-  var PATH_IDLE_WARN_DAYS = 2;
-
-  function idlePathWarning(h) {
+  /* Compression paths that have stopped, as opposed to gone quiet. The server
+     decides (`needs_attention` in /api/health), because telling the two apart
+     takes facts the page does not have: whether the proxy answers, and whether
+     the agent has been working meanwhile. */
+  function stoppedPaths(h) {
     var paths = (h && h.compression_paths) || {};
-    var stale = [];
-    ['hook', 'proxy'].forEach(function(name) {
-      var p = paths[name];
-      // null means the path has never recorded anything, which is a setup
-      // state the onboarding banner already covers -- not a regression.
-      //
-      // The `!= null` is deliberate belt-and-braces, not load-bearing: JS
-      // already evaluates `null >= 2` as false, so mutating it away does not
-      // change behaviour and no test can catch it. It is kept because relying
-      // on that coercion is how a later `<=` or `!==` comparison silently
-      // starts treating "never ran" as "ran a long time ago".
-      if (p && p.idle_days != null && p.idle_days >= PATH_IDLE_WARN_DAYS) {
-        stale.push(name + ' (' + p.idle_days + 'd)');
-      }
+    return ['hook', 'proxy'].filter(function(name) {
+      return paths[name] && paths[name].needs_attention === true;
     });
-    return stale;
   }
 
   /* Which agents were reading memory and stopped.
@@ -3042,47 +3035,85 @@
       });
   }
 
+  /* What the banner should say, or null for nothing. `key` identifies the
+     problem without its changing details (a day count), so a dismissal holds. */
+  function bannerFor(h) {
+    var status = h.onboarding_status;
+    var setup = {
+      no_data: 'No sessions read yet. Run <code>memor service install</code> to start the daemon, and <code>memor install-hook</code> to use what it finds.',
+      ingesting: 'Reading your agents’ sessions. Memories appear once they have been distilled.'
+    };
+    if (setup[status]) return { key: status, title: 'Getting started', html: setup[status] };
+
+    // Setup being complete is not the same as the thing still working.
+    var stopped = stoppedPaths(h);
+    if (stopped.length) {
+      var paths = h.compression_paths;
+      return {
+        key: 'stopped:' + stopped.join(','), title: 'Needs attention',
+        html: stopped.map(function(name) {
+          var days = esc(paths[name].idle_days);
+          return name === 'proxy'
+            ? 'The proxy is not running, but agents are set up to use it (last used ' + days +
+              'd ago). Run <code>memor service restart</code>.'
+            : 'The compression hook has recorded nothing for ' + days +
+              'd while Claude kept working. Run <code>memor doctor</code>.';
+        }).join('<br>')
+      };
+    }
+    // Writing but not reading is still a broken memory layer, and it is the
+    // half that leaves no trace, so it gets the same banner treatment.
+    var silent = staleReaderWarning(h);
+    if (silent.length) {
+      return {
+        key: 'silent:' + h.readers.filter(function(r) { return r.status === READER_STALE; })
+          .map(function(r) { return r.agent; }).sort().join(','),
+        title: 'Needs attention',
+        html: 'No memories recalled by ' + esc(silent.join(' and ')) +
+          '. Memory is still being written, but these agents stopped reading it — ' +
+          'check <code>memor doctor</code>.'
+      };
+    }
+    return null;
+  }
+
+  var BANNER_DISMISSED_KEY = 'memor-banner-dismissed';
+  var bannerDismissed = null;  // for browsers that refuse localStorage
+  try { bannerDismissed = localStorage.getItem(BANNER_DISMISSED_KEY); } catch (e) {}
+
+  function setBannerDismissed(key) {
+    bannerDismissed = key;
+    try {
+      if (key) localStorage.setItem(BANNER_DISMISSED_KEY, key);
+      else localStorage.removeItem(BANNER_DISMISSED_KEY);
+    } catch (e) {}
+  }
+
   function renderHealth(h) {
     agentReaders = h.readers || [];
     renderAgentsChip();
+    // Quiet but working is worth being able to see, not worth a banner.
+    var proxyChip = document.getElementById('status-proxy');
+    var proxyPath = (h.compression_paths || {}).proxy;
+    if (proxyChip && proxyPath && proxyPath.idle_days != null) {
+      proxyChip.parentNode.title = 'Last compression or restart: ' + proxyPath.idle_days + 'd ago';
+    }
     var banner = document.getElementById('banner');
-    var msg = document.getElementById('banner-msg');
-    var status = h.onboarding_status;
-    var title = document.getElementById('banner-title');
-    if (title) title.textContent = status === 'full' ? 'Needs attention' : 'Getting started';
-    if (status === 'full') {
-      // Onboarding being complete is not the same as the thing still working.
-      var stale = idlePathWarning(h);
-      if (stale.length) {
-        banner.style.display = 'flex';
-        msg.innerHTML = 'No compression recorded on ' + esc(stale.join(' and ')) +
-          '. A stopped service looks the same as a quiet week here — check ' +
-          '<code>memor service status</code>.';
-        return;
-      }
-      // Writing but not reading is still a broken memory layer, and it is the
-      // half that leaves no trace, so it gets the same banner treatment.
-      var silent = staleReaderWarning(h);
-      if (silent.length) {
-        banner.style.display = 'flex';
-        msg.innerHTML = 'No memories recalled by ' + esc(silent.join(' and ')) +
-          '. Memory is still being written, but these agents stopped reading it — ' +
-          'check <code>memor doctor</code>.';
-        return;
-      }
+    var b = bannerFor(h);
+    // A dismissal lasts as long as that problem does: once it clears or
+    // changes it is forgotten, so the next occurrence is shown.
+    if (bannerDismissed && (!b || b.key !== bannerDismissed)) setBannerDismissed(null);
+    if (!b || b.key === bannerDismissed) {
       banner.style.display = 'none';
       return;
     }
+    document.getElementById('banner-title').textContent = b.title;
+    document.getElementById('banner-msg').innerHTML = b.html;
+    document.getElementById('banner-dismiss').onclick = function() {
+      setBannerDismissed(b.key);
+      banner.style.display = 'none';
+    };
     banner.style.display = 'flex';
-    // The four states get_onboarding_status() can return, less 'full' above.
-    if (status === 'no_data')
-      msg.innerHTML = 'No sessions read yet. Run <code>memor service install</code> to start the daemon, and <code>memor install-hook</code> to use what it finds.';
-    else if (status === 'ingesting')
-      msg.innerHTML = 'Reading your agents’ sessions. No memories have been distilled from them yet.';
-    else if (status === 'extractive')
-      msg.innerHTML = 'Memories are being collected. None of them are decisions, lessons or fixes yet.';
-    else
-      msg.innerHTML = 'Setup is not finished. Run <code>memor help</code> for the next step.';
   }
 
   function renderROI(data) {

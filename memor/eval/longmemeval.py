@@ -80,7 +80,7 @@ def load_cases(path: pathlib.Path, n: int, seed: int = 11) -> list[dict]:
     return cases
 
 
-def run_case(case: dict, *, embedder, k: int) -> tuple[bool, bool, float]:
+def run_case(case: dict, *, embedder, k: int, rerank: bool = False) -> tuple[bool, bool, float]:
     """Index one question's history into a throwaway store and retrieve."""
     from memor.recall import recall
     from memor.store.sqlite_store import SqliteStore
@@ -104,7 +104,7 @@ def run_case(case: dict, *, embedder, k: int) -> tuple[bool, bool, float]:
 
     t0 = time.time()
     res = recall(case["question"], "lme", db, embedder=embedder, k=k,
-                 threshold=0.0, min_similarity=-1.0, max_tokens=100_000)
+                 threshold=0.0, min_similarity=-1.0, max_tokens=100_000, rerank=rerank)
     elapsed = (time.time() - t0) * 1000
 
     got = {id2sid.get(h) for h in res.hit_ids} - {None}
@@ -113,7 +113,7 @@ def run_case(case: dict, *, embedder, k: int) -> tuple[bool, bool, float]:
 
 
 def run(n: int = 36, k: int = 8, data_path: pathlib.Path | None = None,
-        embedder=None) -> LongMemEvalResult:
+        embedder=None, rerank: bool = False) -> LongMemEvalResult:
     from memor.embed.local import LocalEmbedder
 
     path = data_path or DEFAULT_DATA
@@ -130,7 +130,7 @@ def run(n: int = 36, k: int = 8, data_path: pathlib.Path | None = None,
     lat: list[float] = []
 
     for case in cases:
-        any_hit, all_gold, ms = run_case(case, embedder=embedder, k=k)
+        any_hit, all_gold, ms = run_case(case, embedder=embedder, k=k, rerank=rerank)
         lat.append(ms)
         s = stats[case["question_type"]]
         s[0] += any_hit

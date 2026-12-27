@@ -768,6 +768,22 @@ class SqliteStore:
             found.update(r["id"] if hasattr(r, "keys") else r[0] for r in rows)
         return found
 
+    def correct_late_dates(self, artifacts: list[Artifact]) -> int:
+        """Move stored artifacts back to an earlier date their source states.
+
+        Codex and jcode chunks were once stamped with the file's mtime, so a
+        months-old message ranked as new. Ingest skips ids it already holds,
+        which would leave those dates wrong for good. Only ever moves a date
+        earlier: the mtime fallback is always the later of the two, so it can
+        never overwrite a real timestamp.
+        """
+        cur = self.db.executemany(
+            "UPDATE artifacts SET created_at=? WHERE id=? AND created_at > ?",
+            [(a.created_at, a.id, a.created_at + 1.0)
+             for a in artifacts if a.created_at > 0])
+        self.db.commit()
+        return cur.rowcount
+
     def add_artifacts(self, artifacts: list[Artifact], vectors: list[list[float]]) -> None:
         cur = self.db.cursor()
         for a, v in zip(artifacts, vectors):
