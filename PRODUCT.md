@@ -54,7 +54,9 @@ disk. It also reports what it cannot prove.
 
 - The user's own store is the only source of figures. Never ship sample numbers
   in the page.
-- `docs/images/dashboard-overview.png` is the README's picture of the dashboard.
+- `docs/images/dashboard-overview.png` and `dashboard-evidence.png` are the
+  README's pictures of the dashboard, taken with example data and captioned as
+  such. They are never offered as proof of savings.
 
 ## Product Principles
 

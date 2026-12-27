@@ -8,6 +8,12 @@
 #
 # Usage:  scripts/refresh-readme-images.sh
 # Needs:  the dashboard running (memor service install, or memor dashboard)
+#
+# The Overview shows prompts, project names and memories in full (the Evidence
+# shot stops at the totals, so it has none). Point
+# MEMOR_DASHBOARD_PORT at a dashboard over sample data, not your own store:
+#   memor dashboard --db sample.db --port 8520 --no-open
+#   MEMOR_DASHBOARD_PORT=8520 scripts/refresh-readme-images.sh
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,15 +38,24 @@ port = sys.argv[1]
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
-    pg.goto(f"http://localhost:{port}/", wait_until="networkidle")
-    pg.wait_for_timeout(3500)
-    # The onboarding banner is a live warning about this machine, not a feature.
-    pg.evaluate("var b=document.getElementById('banner'); if(b) b.style.display='none'")
-    pg.wait_for_timeout(400)
-    pg.screenshot(path="docs/images/dashboard-overview.png",
-                  clip={"x": 0, "y": 0, "width": 1440, "height": 760})
+    # One tab per page: from the top to the end of a section, never through a card.
+    for pane, last, name in (
+        ("overview", "#hp-moments-section", "dashboard-overview"),
+        ("measure", "section:has(> #savings-equity)", "dashboard-evidence"),
+    ):
+        pg.goto(f"http://localhost:{port}/#{pane}", wait_until="networkidle")
+        pg.reload(wait_until="networkidle")
+        pg.wait_for_timeout(3500)
+        # The onboarding banner is a live warning about this machine, not a feature.
+        pg.evaluate("var b=document.getElementById('banner'); if(b) b.style.display='none'")
+        pg.wait_for_timeout(400)
+        bottom = pg.evaluate("s => document.querySelector(s).getBoundingClientRect().bottom", last)
+        pg.screenshot(path=f"docs/images/{name}.png", full_page=True,
+                      clip={"x": 0, "y": 0, "width": 1440, "height": round(bottom) + 48})
     b.close()
 PYEOF
+
+echo "  check both before committing: the overview shows prompts, project names and memories" >&2
 
 echo "rendering banner..."
 "$PY" scripts/render_banner.py "$OUT/banner.svg"
