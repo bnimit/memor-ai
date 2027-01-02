@@ -38,6 +38,32 @@ def test_longest_prefix_wins():
     assert price_for("claude-sonnet-4-5@20250929").input_per_m == 3.0
 
 
+@pytest.mark.parametrize("model, input_rate, cache_read", [
+    ("claude-fable-5-2", 8.0, 0.20),
+    ("claude-mythos-5-2", 8.0, 0.20),
+    ("claude-opus-5-6", 4.0, 0.20),
+    ("claude-opus-5-6[1m]", 4.0, 0.20),
+    ("claude-opus-5-5", 4.0, 0.20),
+    ("claude-sonnet-5-6", 2.0, 0.10),
+    ("claude-sonnet-5-5", 2.0, 0.10),
+    ("claude-sonnet-5", 2.0, 0.20),
+    ("claude-haiku-5-5", 0.10, 0.01),
+])
+def test_current_claude_list_prices(model, input_rate, cache_read):
+    p = price_for(model)
+    assert (p.input_per_m, p.cache_read_per_m, p.source) == (input_rate, cache_read, "list")
+
+
+def test_a_release_the_table_predates_does_not_borrow_an_older_price():
+    """Opus 5.6 was billed as Opus 5, at $5 instead of $4, until it was listed."""
+    assert price_for("claude-opus-5-9") is None
+    assert price_for("claude-fable-5-9[1m]") is None
+    assert price_for("us.anthropic.claude-sonnet-5-10-v1:0") is None
+    # A dated id is the same release, not a newer one.
+    assert price_for("claude-opus-5-20260401").input_per_m == 5.0
+    assert price_for("claude-opus-5-latest").input_per_m == 5.0
+
+
 def test_cache_read_floor_is_reported():
     p = price_for("claude-fable-5-1")
     assert (p.input_per_m, p.cache_read_per_m, p.source) == (10.0, 0.25, "list")

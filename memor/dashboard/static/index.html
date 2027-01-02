@@ -501,11 +501,11 @@
   <!-- ═══════════════ OVERVIEW ═══════════════
        Is it helping? How often, which times, what it saved, what it learned. -->
   <div class="pane active" id="pane-overview" data-pane="overview">
-    <section class="lead" aria-label="How often memor helped">
+    <section class="lead" aria-label="How often recall matched">
       <div>
         <h1 id="hp-headline">&nbsp;</h1>
         <p id="hp-sub"></p>
-        <p class="basis" id="hp-basis" hidden>An estimate. memor compares what each agent wrote with what it had been given.</p>
+        <p class="basis" id="hp-basis" hidden>A match means similar wording, not proof that the memory helped. <button type="button" class="text-btn" data-go="measure" data-jump="recall-worth-panel">See what recall has been shown to do</button></p>
       </div>
       <div id="hp-trend" hidden>
         <div class="weeks" id="hp-weeks" role="img"></div>
@@ -713,6 +713,7 @@
         <div class="rw-detail" id="rw-detail">measuring…</div>
         <div class="rw-strata" id="rw-strata"></div>
         <p class="note after" id="rw-note"></p>
+        <p class="note after">To check whether memories reach the work at all, run <code>memor eval-recall</code>.</p>
       </div>
     </section>
 
@@ -1553,7 +1554,7 @@
     document.getElementById('pane-agents').classList.toggle('active', id === 'agents');
     document.getElementById('pane-agent').classList.toggle('active', FIXED_PANES.indexOf(id) === -1);
     renderTabs();
-    refresh();
+    return refresh();
   }
 
 
@@ -2020,8 +2021,8 @@
     var used = d.used_this_week, waiting = d.waiting_this_week;
     var later = waiting ? ' ' + plural(waiting, 'more recall is', 'more recalls are') + ' still being checked.' : '';
     if (used > 0) {
-      return ['<b>' + used + '</b> ' + (used === 1 ? 'time' : 'times') + ' this week, an agent already knew.',
-        'Memories from earlier sessions that showed up in the work of ' + plural(d.agents_this_week, 'agent') +
+      return ['<b>' + used + '</b> ' + (used === 1 ? 'recall' : 'recalls') + ' this week matched an agent’s work.',
+        'Memories from earlier sessions that resemble what was written by ' + plural(d.agents_this_week, 'agent') +
         ', across ' + plural(d.projects_this_week, 'project') + '.' + later];
     }
     if (d.found_this_week > 0) {
@@ -2030,7 +2031,7 @@
           : 'None of it has shown up in an agent’s work yet.'];
     }
     if (d.last_used_at) {
-      return ['A quiet week.', 'No agent has asked memor for anything. It last helped ' + longAgo(d.last_used_at) + '.'];
+      return ['A quiet week.', 'No agent has asked memor for anything. The last match was ' + longAgo(d.last_used_at) + '.'];
     }
     if (d.memories > 0) {
       return ['<b>' + fmt(d.memories) + '</b> ' + (d.memories === 1 ? 'memory' : 'memories') + ', ready when you are.',
@@ -2060,7 +2061,7 @@
     var top = Math.max.apply(null, d.weeks.concat([1]));
     var weeks = document.getElementById('hp-weeks');
     document.getElementById('hp-trend').hidden = !d.weeks.some(Boolean);
-    weeks.setAttribute('aria-label', 'Times a memory was used in each of the last 12 weeks: ' + d.weeks.join(', '));
+    weeks.setAttribute('aria-label', 'Recalls that matched in each of the last 12 weeks: ' + d.weeks.join(', '));
     weeks.innerHTML = '';
     d.weeks.forEach(function(n, i) {
       var bar = el('i', { style: 'height:' + (n / top * 100) + '%' });
@@ -3636,11 +3637,27 @@
   function jumpTo(id) {
     document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  // Sections above the target grow as their data arrives, so go there again once
+  // the page has settled, unless the reader has moved on by then.
+  function openAt(id, ready) {
+    var pane = activePane, moved = false, inputs = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    function stop() { moved = true; }
+    function go() { document.getElementById(id).scrollIntoView({ block: 'start' }); }
+    inputs.forEach(function(e) { window.addEventListener(e, stop, { passive: true }); });
+    go();
+    ready.then(function() {
+      if (!moved && activePane === pane) go();
+      inputs.forEach(function(e) { window.removeEventListener(e, stop); });
+    });
+  }
   document.querySelectorAll('[data-jump]').forEach(function(b) {
-    b.addEventListener('click', function() { jumpTo(b.dataset.jump); });
+    if (!b.dataset.go) b.addEventListener('click', function() { jumpTo(b.dataset.jump); });
   });
   document.querySelectorAll('[data-go]').forEach(function(b) {
-    b.addEventListener('click', function() { switchPane(b.dataset.go); });
+    b.addEventListener('click', function() {
+      var ready = switchPane(b.dataset.go);
+      if (b.dataset.jump) openAt(b.dataset.jump, ready);
+    });
   });
 
   // Evergreen is the default whatever the system is set to; Daylight is a choice.

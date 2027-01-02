@@ -1,4 +1,4 @@
-"""The front page's claim: an agent already knew, and here is what it knew."""
+"""The front page's claim: recalls that matched an agent's work, and what they said."""
 from __future__ import annotations
 
 import json
@@ -216,16 +216,16 @@ def _page(tmp_path, value=None, **figures):
 
 def test_headline_leads_with_memories_that_were_used(tmp_path):
     p = _page(tmp_path, used_this_week=37, agents_this_week=5, projects_this_week=8)
-    assert p["head"] == "37 times this week, an agent already knew."
+    assert p["head"] == "37 recalls this week matched an agent’s work."
     assert "5 agents, across 8 projects." in p["sub"]
     one = _page(tmp_path, used_this_week=1, agents_this_week=1, projects_this_week=1)
-    assert one["head"].startswith("1 time this week")
+    assert one["head"].startswith("1 recall this week")
     assert "1 agent, across 1 project." in one["sub"]
 
 
 def test_found_but_unjudged_is_not_called_known(tmp_path):
     p = _page(tmp_path, found_this_week=9, waiting_this_week=9, memories=20)
-    assert "already knew" not in p["head"]
+    assert "matched" not in p["head"]
     assert p["head"].startswith("9 times this week")
     assert "once each session ends" in p["sub"]
     settled = _page(tmp_path, found_this_week=9, memories=20)

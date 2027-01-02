@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Added**
+
+- **`memor eval-recall`: do recalled memories reach the work?** Measured from
+  past Claude Code sessions, with nothing withheld and no model called. It
+  counts details an agent used that it had seen only in a memory, against the
+  memories that ranked next and were never delivered. It also reports how often
+  the dashboard's "matched" test fires on memories nobody was given.
+
+**Changed**
+
+- **The Overview no longer says "an agent already knew".** That count is recalls
+  whose wording resembled what an agent later wrote, which can happen by
+  chance. It now says so, and links to what recall has been shown to do.
+
+**Fixed**
+
+- **Savings on the newest Claude models were priced wrongly.** Opus 5.6 was
+  priced as Opus 5 ($5 per million input tokens instead of $4) and Fable 5.2 as
+  Fable 5 ($10 instead of $8). Cache reads on Sonnet 5.5 and 5.6 were $0.20
+  instead of $0.10. All Claude prices now match Anthropic's list of 27 December
+  2026, and past savings are repriced with them.
+- **A model newer than the price list no longer borrows an older one's price.**
+  It uses your flat rate, and the page says so, until it is listed or you set
+  it in `model_prices`.
+
 ## [0.18.0] - 2026-12-27
 
 ### The dashboard, redesigned

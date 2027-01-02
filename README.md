@@ -15,7 +15,7 @@ No API key, no cloud, no plugin for the agent to install.
 pip install memor-cli && memor install-hook
 ```
 
-<img src="docs/images/dashboard-overview.png" alt="memor dashboard: how many times this week an agent already knew something, and the memories it used, each with the session it came from" width="900">
+<img src="docs/images/dashboard-overview.png" alt="memor dashboard: how many recalls this week matched an agent's work, and the memories behind them, each with the session it came from" width="900">
 
 <sub>The dashboard, with example data.</sub>
 
@@ -169,7 +169,19 @@ Comparing the same kind of payload within a conversation brings that to about
 57 requests per arm. The holdout share is the savings deliberately given up to
 learn whether the rest are real.
 
-**Recall gets the same treatment.** The ledger above counts recall only as a
+**Do recalled memories reach the work?** `memor eval-recall` answers that from
+sessions you already have, with nothing withheld and no model called. It looks
+for details an agent could only have got from a memory (a path, a function name
+or a flag that appears nowhere earlier in the session) and counts how often the
+agent used one before seeing it anywhere else. Agents also produce such details
+unaided, so each delivered memory is compared with the one ranked next that was
+*not* delivered, and prompts that got no recall show how much of the gap is just
+better ranking. It also runs the dashboard's "matched" test on memories nobody
+was given, which is that count's false-alarm rate. It reads Claude Code
+transcripts, cannot judge a memory that names nothing specific, and says nothing
+about cost. The default output is figures only, so it is safe to share.
+
+**Whether it saves effort is measured the way compression is.** The ledger above counts recall only as a
 cost, because its benefit, the exploration it prevents, had no defensible
 number. `memor recall-worth` compares episodes with and without recall, but
 recall fires on the prompts it matches, so that comparison can only bound the
@@ -764,13 +776,13 @@ This means your coding habits and preferences follow you into new projects from 
 memor dashboard
 ```
 
-Opens on whether memor is helping: how often an agent used something it already knew. Everything is served from your machine and nothing is requested from any other host.
+Opens on how often a recalled memory matched what an agent went on to write. A match is similar wording, not proof that the memory helped, and the page links to what has been measured. Everything is served from your machine and nothing is requested from any other host.
 
-- **Overview.** How many times this week a recalled memory showed up in an agent's work, the latest of those moments (what was asked, what was remembered, which session it came from), the tokens left over after paying for memory itself, and what was learned this week
+- **Overview.** How many recalls this week matched an agent's work, the latest of those moments (what was asked, what was remembered, which session it came from), the tokens left over after paying for memory itself, and what was learned this week
 - **Memories.** Every memory as one readable line, with its project, the agent it came from and how often it has been used, plus which ones earn their place and a graph tracing each back to its session
 - **Evidence.** Service status, lifetime tokens saved with a dollar estimate priced per model, savings by day / week / month and by model, compression, whether recall reduces work, and recent recalls
 - **Agents.** Which agents read memory, how long any has been silent, what each one saved, whether memory carries between them, and a page for each (Claude, Cursor, Codex, Copilot, Kimi, Goose, jcode)
-- **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in). Models memor has no price for use the flat rate you set on Evidence; add or correct rates in `~/.memor/config.json`:
+- **Pricing.** Each saving is priced at its model's first-party list input rate (Claude models are built in, checked against Anthropic's price list on 27 December 2026). Only input counts, because memor shortens prompts, not answers. Models memor has no price for, including any newer than this list, use the flat rate you set on Evidence; add or correct rates in `~/.memor/config.json`:
 
   ```json
   {"model_prices": {"gpt-5.5": {"input": 1.25, "cache_read": 0.125}}}
@@ -836,6 +848,9 @@ memor hook-worth                     What tool-output compression saved on your
                                      own Bash output, with its denominator, and
                                      on Grep and MCP output, reported apart
   --sessions N                       How many recent sessions to scan (default 60)
+memor eval-recall                    Whether recalled memories reached the work,
+                                     from past sessions; --examples N prints
+                                     cases to judge by eye
 memor recall-worth                   Whether recall is earning its context budget,
                                      the randomized holdout result, and the
                                      whole-product ledger
